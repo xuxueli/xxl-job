@@ -602,11 +602,21 @@ public final class CronExpression implements Serializable, Cloneable {
                         "Illegal characters for this position: '" + sub + "'",
                         i);
             }
+            int next = i + 3;
             if (eval != -1) {
                 incr = 1;
+                if (next < s.length() && s.charAt(next) == '/') {
+                    int step = next + 1;
+                    incr = step < s.length() && Character.isDigit(s.charAt(step)) ? getNumericValue(s, step) : 0;
+                    if (incr < 1) {
+                        throw new ParseException("'/' must be followed by a positive integer.", next);
+                    }
+                    checkIncrementRange(incr, type, step);
+                    next = s.length();
+                }
             }
             addToSet(sval, eval, incr, type);
-            return (i + 3);
+            return next;
         }
 
         if (c == '?') {
