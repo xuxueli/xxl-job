@@ -73,8 +73,7 @@ public class IndexController {
 					.filter(resourceDTO -> StringTool.isBlank(resourceDTO.getPermission() ))	// normal user had no permission
 					.collect(Collectors.toList());
 		}
-		resourceDTOList.stream().sorted(Comparator.comparing(XxlBootResourceDTO::getOrder)).toList();
-		return resourceDTOList;
+		return resourceDTOList.stream().sorted(Comparator.comparing(XxlBootResourceDTO::getOrder)).toList();
 	}
 
 	/**
