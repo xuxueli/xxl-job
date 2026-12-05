@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.concurrent.*;
 
 /**
- * job complate, for callback and result-lost
+ * job complete, for callback and result-lost
  *
  * @author xuxueli 2015-9-1 18:05:56
  */

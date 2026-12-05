@@ -833,7 +833,7 @@ The relative path of db scripts is as follows:
 
 The xxl-job-admin can be deployed as a cluster,all nodes of the cluster must connect to the same mysql instance.
 
-If mysql instances is deployed in master-slave mode,all nodes of the cluster must connect to master instace.
+If mysql instances is deployed in master-slave mode,all nodes of the cluster must connect to master instance.
 
 ### 2.2 Compile
 Source code is organized by maven,unzip it and structure is as follows:
@@ -1030,7 +1030,7 @@ On the log console,you can view task execution log on the executor immediately a
     - Cron：Cron expression used to trigger job execution;
     - 运行模式：
         BEAN模式：job was maintained on the side of executor by  as JobHandler instance,it will be executed accordate with "JobHandler" properties.
-        GLUE模式(Java)：task source code is maintened in the schedule center,it must implement IJobHandler and explain by "groovy" in the executor instance,inject other bean instace by annotation @Resource/@Autowire.
+        GLUE模式(Java)：task source code is maintened in the schedule center,it must implement IJobHandler and explain by "groovy" in the executor instance,inject other bean instance by annotation @Resource/@Autowire.
         GLUE模式(Shell)：it’s source code is a shell script and maintained in the schedule center.
         GLUE模式(Python)：it’s source code is a python script and maintained in the schedule center.
     - JobHandler：it’s used in  "BEAN模式",it’s instance is defined by annotation @JobHandler on the JobHandler class name.
@@ -1049,7 +1049,7 @@ On the log console,you can view task execution log on the executor immediately a
 ### 3.1 BEAN模式
 The task logic exist in the executor project as JobHandler,the develop steps as shown below:
 
-#### Step 1:develp obHandler in the executor project
+#### Step 1:develop obHandler in the executor project
     - 1, create new java class implent com.xxl.job.core.handler.IJobHandler;
     - 2, if you add @Component annotation on the top of the class name it’s will be managed as a bean instance by spring container;
     - 3, add  “@JobHandler(value=" customize jobhandler name")” annotation，the value stand for JobHandler name,it will be used as JobHandler property when create a new task in the schedule center.
@@ -1113,7 +1113,7 @@ If you want to create a new executor,please click "+新增执行器" button:
 
 ### Description of executor attributes
 
-    Appname: the unique identity of the executor cluster,executor will registe automatically and periodically by appname so that it can be scheduled.
+    Appname: the unique identity of the executor cluster,executor will register automatically and periodically by appname so that it can be scheduled.
     名称: the name of ther executor,it is used to describe the executor.
     排序: the order of executor,it will be used in the place where need to select executor.
     注册方式:which way the schedule center used to acquire executor address through;
@@ -1220,8 +1220,8 @@ The added tables as shown below:
     - XXL_JOB_QRTZ_TRIGGER_GROUP:executor basic table, maintain the info about the executor;
     - XXL_JOB_QRTZ_TRIGGER_REGISTRY:executor register table, maintain addressed of online executors and schedule center machines.
     - XXL_JOB_QRTZ_TRIGGER_INFO:schedule extend table,it is used to save XXL-JOB schedule extended info,such as task group,task name,machine address,executor,input params of task and alarm email and so on.
-    - XXL_JOB_QRTZ_TRIGGER_LOG:schedule log table,it is used to save XXL-JOB task’s histry schedule info,such as :schedule result,execution result,input param of scheduled task,scheduled machine and executor and so on.
-    - XXL_JOB_QRTZ_TRIGGER_LOGGLUE:schedule log table,it is used to save XXL-JOB task’s histry schedule info,such as :schedule result,execution result,input param of scheduled task,scheduled machine and executor and so on.
+    - XXL_JOB_QRTZ_TRIGGER_LOG:schedule log table,it is used to save XXL-JOB task’s history schedule info,such as :schedule result,execution result,input param of scheduled task,scheduled machine and executor and so on.
+    - XXL_JOB_QRTZ_TRIGGER_LOGGLUE:schedule log table,it is used to save XXL-JOB task’s history schedule info,such as :schedule result,execution result,input param of scheduled task,scheduled machine and executor and so on.
 
 So XXL-JOB database total has 16 tables.
 
@@ -1259,7 +1259,7 @@ Under Quartz develop,task logic often was maintained by QuartzJobBean, couple is
 This call module is like RPC,RemoteHttpJobBean provide call proxy functionality,the executor is provided as remote service.
 
 #### 5.4.3 Schedule Center HA（Cluster）
-It is based on Quartz cluster，databse use Mysql；while QUARTZ task schedule is used in Clustered Distributed Concurrent Environment,all nodes will report task info and store into database.it will fetch trigger from database while execute task,if trigger name and execute time is the same only one node will execute the task.
+It is based on Quartz cluster，database use Mysql；while QUARTZ task schedule is used in Clustered Distributed Concurrent Environment,all nodes will report task info and store into database.it will fetch trigger from database while execute task,if trigger name and execute time is the same only one node will execute the task.
 
 ```
 # for cluster
@@ -1410,7 +1410,7 @@ Task executor machine property has been canceled from v1.5, instead of task regi
 
     AppName: unique identify of executor cluster,  executor is minimal unite of task register, every task recognize machine addresses under the executor on which it was binded.
     Beat: heartbeat cycle of task register, default is 15s, and the time executor usedto register is twice the time, the time used to auto task discover is twice the beat time, the invalid time of register is twice the Beat time.
-    registry table: see XXL_JOB_QRTZ_TRIGGER_REGISTRY table, it will maintain a register record periodically while task register, such as the bind relationship between machine address and AppName, so that schedule center can recognize machine list by AppName dynamicly.
+    registry table: see XXL_JOB_QRTZ_TRIGGER_REGISTRY table, it will maintain a register record periodically while task register, such as the bind relationship between machine address and AppName, so that schedule center can recognize machine list by AppName dynamically.
 
 To ensure system lightweight and reduce learning costs, it did not use Zookeeper as register center, Use DB as register center to do task registration.
 
@@ -1528,7 +1528,7 @@ The scheduling center API service requests reference code：com.xxl.job.adminbiz
     - 6.1、optimize jetty executor shutdown,  solve one problem may cause jetty could not shutdown. 
     - 6.2、optimize callback of executor task queue when task execute finish. Solve a problem which may cause task could not callback.
     - 6.3、Optimize Page List Parameters of Schedule Center, solve one problem which may be caused by post length limit of server.
-    - 6.4、optmize executor Jobhandler annotation, solve a problem that container could not load the JobHandler caused by the transaction proxy.
+    - 6.4、optimize executor Jobhandler annotation, solve a problem that container could not load the JobHandler caused by the transaction proxy.
     - 6.5、optimize remote schedule, disable retry policy, solve a problem may caused repeat call;
 
 Tips: V1.3.x release has been published , enter the maintenance phase, branch  address is [V1.3](https://github.com/xuxueli/xxl-job/tree/v1.3) .New features will be updated continuously in the master branch.
