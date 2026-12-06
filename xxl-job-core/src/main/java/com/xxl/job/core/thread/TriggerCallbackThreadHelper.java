@@ -94,22 +94,10 @@ public class TriggerCallbackThreadHelper {
                     return;
                 }
 
-                // load and clear file, do retry
+                // load file, do retry (the file is deleted only after the callback succeeded)
                 for (File callbackLogFile: callbackLogPath.listFiles()) {
                     try {
-                        // load data
-                        String callbackData = FileTool.readString(callbackLogFile.getPath());
-                        if (StringTool.isBlank(callbackData)) {
-                            FileTool.delete(callbackLogFile);
-                            continue;
-                        }
-
-                        // parse callback param
-                        List<CallbackData> callbackParamList = GsonTool.fromJsonList(callbackData, CallbackData.class);
-                        FileTool.delete(callbackLogFile);
-
-                        // retry callback
-                        doCallback(callbackParamList, xxlJobExecutor);
+                        retryCallbackFile(callbackLogFile, xxlJobExecutor);
                     } catch (IOException e) {
                         logger.error(">>>>>>>>>>> TriggerCallbackThread retryFailCallbackFile error, callbackLogFile:{}", callbackLogFile.getPath(), e);
                     }
@@ -155,9 +143,25 @@ public class TriggerCallbackThreadHelper {
      * @param callbackDataList callback data list
      */
     private void doCallback(List<CallbackData> callbackDataList, final XxlJobExecutor xxlJobExecutor){
+        // callback request, will retry + append-log if fail
+        boolean callbackRet = sendCallback(callbackDataList, xxlJobExecutor);
+
+        // write callback-file, will retry later
+        if (!callbackRet) {
+            writeCallbackLog(callbackDataList);
+        }
+    }
+
+    /**
+     * send callback to admin, success once any admin responded success
+     *
+     * @param callbackDataList callback data list
+     * @return true if the callback was accepted by an admin
+     */
+    private boolean sendCallback(List<CallbackData> callbackDataList, final XxlJobExecutor xxlJobExecutor){
         boolean callbackRet = false;
 
-        // callback request, will retry + append-log if fail
+        // callback request, append-log
         for (AdminBiz adminBiz: xxlJobExecutor.getAdminBizList()) {
             try {
                 Response<String> callbackResult = adminBiz.callback(new CallbackRequest(callbackDataList));
@@ -173,10 +177,7 @@ public class TriggerCallbackThreadHelper {
             }
         }
 
-        // write callback-file, will retry later
-        if (!callbackRet) {
-            writeCallbackLog(callbackDataList);
-        }
+        return callbackRet;
     }
 
     /**
@@ -208,6 +209,37 @@ public class TriggerCallbackThreadHelper {
             .concat(File.separator)
             .concat("xxl-job-callback-{x}")
             .concat(".log");
+
+    /**
+     * retry one fail-callback file.
+     *
+     * The file is deleted only after the callback was accepted by an admin. If it is deleted before the
+     * request, the callback is lost when the executor stops or crashes while the request is in flight.
+     * If the response is lost after the admin accepted the callback, the file is retried again, a repeated
+     * callback is ignored by the admin.
+     *
+     * @param callbackLogFile fail-callback file
+     */
+    void retryCallbackFile(File callbackLogFile, final XxlJobExecutor xxlJobExecutor) throws IOException {
+        // load data
+        String callbackData = FileTool.readString(callbackLogFile.getPath());
+        if (StringTool.isBlank(callbackData)) {
+            FileTool.delete(callbackLogFile);
+            return;
+        }
+
+        // parse callback param
+        List<CallbackData> callbackParamList = GsonTool.fromJsonList(callbackData, CallbackData.class);
+        if (CollectionTool.isEmpty(callbackParamList)) {
+            FileTool.delete(callbackLogFile);
+            return;
+        }
+
+        // retry callback, keep the file if fail, will retry later
+        if (sendCallback(callbackParamList, xxlJobExecutor)) {
+            FileTool.delete(callbackLogFile);
+        }
+    }
 
     /**
      * write fail-callback file, will retry later
