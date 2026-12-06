@@ -8,6 +8,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.util.Date;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class XxlJobLogMapperTest {
 
@@ -40,7 +42,19 @@ public class XxlJobLogMapperTest {
         log.setHandleCode(2);
         log.setHandleMsg("2");
         ret1 = xxlJobLogMapper.updateHandleInfo(log);
+        assertEquals(1, ret1);
         dto = xxlJobLogMapper.load(log.getId());
+        assertEquals(2, dto.getHandleCode());
+        assertEquals("2", dto.getHandleMsg());
+
+        // repeated update on completed log must affect 0 rows and keep original result
+        log.setHandleCode(500);
+        log.setHandleMsg("overwrite");
+        int retRepeat = xxlJobLogMapper.updateHandleInfo(log);
+        assertEquals(0, retRepeat);
+        dto = xxlJobLogMapper.load(log.getId());
+        assertEquals(2, dto.getHandleCode());
+        assertEquals("2", dto.getHandleMsg());
 
 
         List<Long> ret4 = xxlJobLogMapper.findClearLogIds(1, 1, new Date(), 100, 100);

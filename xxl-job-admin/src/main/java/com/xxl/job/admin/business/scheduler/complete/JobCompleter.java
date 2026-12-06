@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * xxl-job job log complete
@@ -34,12 +36,25 @@ public class JobCompleter {
 
 
     /**
-     * complate job (limit only once)
+     * complete job (limit only once)
+     *
+     * The log is completed by a conditional update (only an unfinished log can be updated), so when the same
+     * log is completed concurrently (e.g. a repeated callback), only one caller wins. Child jobs are triggered
+     * after the log has been completed, and only by the winner.
+     *
+     * @return affected rows, 1 = this call completed the log, 0 = the log was already completed by someone else
      */
     public int complete(XxlJobLog xxlJobLog) {
 
-        // 1、process child-job
-        processChildJob(xxlJobLog);
+        // 1、process child-job (resolve the child jobs and build the message, trigger them after the log is completed)
+        List<Integer> childJobIdList = new ArrayList<>();
+        String triggerChildMsg = processChildJob(xxlJobLog, childJobIdList);
+        if (xxlJobLog.getHandleMsg() == null) {
+            xxlJobLog.setHandleMsg("");
+        }
+        if (StringTool.isNotBlank(triggerChildMsg)) {
+            xxlJobLog.setHandleMsg( xxlJobLog.getHandleMsg() + triggerChildMsg );
+        }
 
         // text最大64kb 避免长度过长
         if (xxlJobLog.getHandleMsg().length() > 15000) {
@@ -49,15 +64,27 @@ public class JobCompleter {
         // 2、fix_delay trigger next
         // on the way
 
-        // 3、update job handle-info
-        return xxlJobLogMapper.updateHandleInfo(xxlJobLog);
+        // 3、update job handle-info (conditional update, only one caller can complete the log)
+        int ret = xxlJobLogMapper.updateHandleInfo(xxlJobLog);
+
+        // 4、trigger child-job, only by the caller that completed the log
+        if (ret > 0) {
+            for (int childJobId : childJobIdList) {
+                XxlJobAdminBootstrap.getInstance().getJobTriggerPoolHelper().trigger(childJobId, TriggerTypeEnum.PARENT, -1, null, null, null);
+            }
+        }
+        return ret;
     }
 
 
     /**
-     * do somethind to finish job
+     * resolve the child jobs to trigger (handle success only) and build the trigger-child message,
+     * the child jobs are not triggered here.
+     *
+     * @param childJobIdList    out param, the child jobs to trigger
+     * @return trigger-child message, null if there is no child job
      */
-    private void processChildJob(XxlJobLog xxlJobLog){
+    private String processChildJob(XxlJobLog xxlJobLog, List<Integer> childJobIdList){
 
         // 1、handle success, to trigger child job
         String triggerChildMsg = null;
@@ -81,8 +108,8 @@ public class JobCompleter {
                             continue;
                         }
 
-                        // trigger child job
-                        XxlJobAdminBootstrap.getInstance().getJobTriggerPoolHelper().trigger(childJobId, TriggerTypeEnum.PARENT, -1, null, null, null);
+                        // child job to trigger (after the log is completed)
+                        childJobIdList.add(childJobId);
                         Response<String> triggerChildResult = Response.ofSuccess();
 
                         // add msg
@@ -103,11 +130,7 @@ public class JobCompleter {
             }
         }
 
-        // 2、append trigger-child message
-        if (StringTool.isNotBlank(triggerChildMsg)) {
-            xxlJobLog.setHandleMsg( xxlJobLog.getHandleMsg() + triggerChildMsg );
-        }
-
+        return triggerChildMsg;
     }
 
     /*private static boolean isNumeric(String str){
