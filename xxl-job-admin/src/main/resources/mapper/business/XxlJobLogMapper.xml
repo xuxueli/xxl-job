@@ -160,6 +160,7 @@
 			,`alarm_status`= 1
 			</if>
 		WHERE `id`= #{id}
+		  AND handle_code = 0
 	</update>
 	
 	<delete id="delete" >

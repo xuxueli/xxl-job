@@ -37,6 +37,11 @@ public interface XxlJobLogMapper {
 
 	public int updateTriggerInfo(XxlJobLog xxlJobLog);
 
+	/**
+	 * complete the log (handle info), only an unfinished log (handle_code = 0) can be updated.
+	 *
+	 * @return affected rows, 0 if the log has already been completed
+	 */
 	public int updateHandleInfo(XxlJobLog xxlJobLog);
 	
 	public int delete(@Param("jobId") int jobId);

@@ -143,7 +143,10 @@ public class JobCompleteHelper {
 		log.setHandleTime(new Date());
 		log.setHandleCode(handleCallbackParam.getHandleCode());
 		log.setHandleMsg(handleMsg.toString());
-		XxlJobAdminBootstrap.getInstance().getJobCompleter().complete(log);
+		int ret = XxlJobAdminBootstrap.getInstance().getJobCompleter().complete(log);
+		if (ret <= 0) {
+			return Response.ofFail("log repeate callback.");
+		}
 
 		return Response.ofSuccess();
 	}
