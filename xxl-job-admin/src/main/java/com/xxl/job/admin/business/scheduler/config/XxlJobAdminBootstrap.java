@@ -228,7 +228,7 @@ public class XxlJobAdminBootstrap implements InitializingBean, DisposableBean {
 
 
     public String getI18n() {
-        if (!Arrays.asList("zh_CN", "zh_TC", "en").contains(i18n)) {
+        if (!Arrays.asList("zh_CN", "zh_TC", "en", "ja").contains(i18n)) {
             return "zh_CN";
         }
         return i18n;
