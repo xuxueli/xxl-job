@@ -15,6 +15,8 @@ import org.slf4j.LoggerFactory;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.net.URL;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -249,26 +251,38 @@ public class SampleXxlJob {
     }
 
     /**
-     * domain white-list, for httpJobHandler
+     * origin white-list, for httpJobHandler
      */
-    private static Set<String> DOMAIN_WHITE_LIST = Set.of(
+    private static final Set<String> DOMAIN_WHITE_LIST = Set.of(
             "http://www.baidu.com",
             "http://cn.bing.com"
     );
 
     /**
-     * valid if domain is in white-list
+     * valid if the URL origin is in white-list
      */
-    private boolean isValidDomain(String url) {
-        if (url == null || DOMAIN_WHITE_LIST.isEmpty()) {
+    boolean isValidDomain(String url) {
+        if (url == null || StringTool.isBlank(url) || DOMAIN_WHITE_LIST.isEmpty()) {
             return false;
         }
-        for (String prefix : DOMAIN_WHITE_LIST) {
-            if (url.startsWith(prefix)) {
-                return true;
+        try {
+            URL parsedUrl = new URL(url);
+            String protocol = parsedUrl.getProtocol();
+            if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+                return false;
             }
+            if (parsedUrl.getUserInfo() != null) {
+                return false;
+            }
+            String host = parsedUrl.getHost();
+            if (StringTool.isBlank(host)) {
+                return false;
+            }
+            String origin = (protocol + "://" + host).toLowerCase(Locale.ROOT);
+            return DOMAIN_WHITE_LIST.contains(origin);
+        } catch (Exception e) {
+            return false;
         }
-        return false;
     }
 
     /*public static void main(String[] args) {
