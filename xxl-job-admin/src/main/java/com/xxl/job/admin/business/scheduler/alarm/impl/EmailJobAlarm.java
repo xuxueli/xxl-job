@@ -7,6 +7,8 @@ import com.xxl.job.admin.business.model.XxlJobInfo;
 import com.xxl.job.admin.business.model.XxlJobLog;
 import com.xxl.job.admin.framework.util.I18nUtil;
 import com.xxl.job.core.context.XxlJobContext;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,8 +16,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 import java.text.MessageFormat;
-import java.util.Arrays;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -42,10 +43,10 @@ public class EmailJobAlarm implements JobAlarm {
             // alarmContent
             String alarmContent = "Alarm Job LogId=" + jobLog.getId();
             if (jobLog.getTriggerCode() != XxlJobContext.HANDLE_CODE_SUCCESS) {
-                alarmContent += "<br>TriggerMsg=<br>" + jobLog.getTriggerMsg();
+                alarmContent += "<br>TriggerMsg=<br>" + escapeHtml(jobLog.getTriggerMsg());
             }
             if (jobLog.getHandleCode()>0 && jobLog.getHandleCode() != XxlJobContext.HANDLE_CODE_SUCCESS) {
-                alarmContent += "<br>HandleCode=" + jobLog.getHandleMsg();
+                alarmContent += "<br>HandleCode=" + escapeHtml(jobLog.getHandleMsg());
             }
 
             // email info
@@ -53,12 +54,12 @@ public class EmailJobAlarm implements JobAlarm {
             String personal = I18nUtil.getString("admin_name_full");
             String title = I18nUtil.getString("jobconf_monitor");
             String content = MessageFormat.format(loadEmailJobAlarmTemplate(),
-                    group!=null?group.getName():"null",
+                    group!=null?escapeHtml(group.getName()):"null",
                     info.getId(),
-                    info.getName(),
+                    escapeHtml(info.getName()),
                     alarmContent);
 
-            Set<String> emailSet = new HashSet<String>(Arrays.asList(info.getAlarmEmail().split(",")));
+            Set<String> emailSet = parseAlarmEmails(info.getAlarmEmail());
             for (String email: emailSet) {
 
                 // make mail
@@ -82,6 +83,62 @@ public class EmailJobAlarm implements JobAlarm {
         }
 
         return alarmResult;
+    }
+
+
+    /**
+     * Escape a value that is inserted into the HTML alarm mail, so job/group
+     * names and trigger/handle messages cannot inject markup or links into
+     * mail sent from the platform SMTP account.
+     */
+    static String escapeHtml(String value){
+        if (value == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '&': sb.append("&amp;"); break;
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Split the configured alarm recipients, trimming blanks, dropping
+     * duplicates and skipping entries that are not valid email addresses
+     * instead of handing them to the mail sender.
+     */
+    static Set<String> parseAlarmEmails(String alarmEmail){
+        Set<String> emailSet = new LinkedHashSet<String>();
+        if (alarmEmail == null) {
+            return emailSet;
+        }
+        for (String email : alarmEmail.split(",")) {
+            String trimmed = email.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                InternetAddress address = new InternetAddress(trimmed);
+                address.validate();
+                if (address.getAddress() == null || !address.getAddress().contains("@")) {
+                    logger.warn(">>>>>>>>>>> xxl-job, job fail alarm email skip invalid recipient:{}", trimmed);
+                    continue;
+                }
+            } catch (AddressException e) {
+                logger.warn(">>>>>>>>>>> xxl-job, job fail alarm email skip invalid recipient:{}", trimmed);
+                continue;
+            }
+            emailSet.add(trimmed);
+        }
+        return emailSet;
     }
 
     /**
