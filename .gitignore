@@ -11,6 +11,9 @@
 node_modules/
 /dist/
 package-lock.json
+xxl-job-admin/frontend/node_modules/
+xxl-job-admin/frontend/dist/
+xxl-job-admin/frontend/.vite/
 
 # for ai
 .opencode

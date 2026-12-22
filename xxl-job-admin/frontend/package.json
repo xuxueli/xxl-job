@@ -1,0 +1,39 @@
+{
+  "name": "xxl-job-admin-v2",
+  "private": true,
+  "version": "3.5.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test:e2e": "node e2e/run-e2e.mjs"
+  },
+  "dependencies": {
+    "@ant-design/cssinjs": "^2.0.0",
+    "@ant-design/icons": "^6.0.0",
+    "@monaco-editor/react": "^4.7.0",
+    "@tanstack/react-query": "^5.66.0",
+    "antd": "^6.0.0",
+    "dayjs": "^1.11.13",
+    "i18next": "^24.2.2",
+    "monaco-editor": "^0.52.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-i18next": "^15.4.1",
+    "react-router": "^7.2.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}

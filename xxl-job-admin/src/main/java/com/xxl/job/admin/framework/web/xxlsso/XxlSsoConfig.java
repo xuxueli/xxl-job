@@ -55,8 +55,17 @@ public class XxlSsoConfig implements WebMvcConfigurer {
         // 2.1、build xxl-sso interceptor
         XxlSsoWebInterceptor webInterceptor = new XxlSsoWebInterceptor(excludedPaths, loginPath);
 
-        // 2.2、add interceptor
-        registry.addInterceptor(webInterceptor).addPathPatterns("/**");
+        // 2.2、add interceptor (exclude Modern UI SPA shell & static assets; /v2/api/* remains protected)
+        registry.addInterceptor(webInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns(
+                        "/v2",
+                        "/v2/",
+                        "/v2/index.html",
+                        "/v2/login",
+                        "/v2/assets/**",
+                        "/v2/favicon.svg"
+                );
     }
 
 }

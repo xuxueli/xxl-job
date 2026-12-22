@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+
+FROM maven:3.9-eclipse-temurin-17 AS builder
+
+WORKDIR /build
+COPY . .
+
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -pl xxl-job-admin,xxl-job-executor-samples/xxl-job-executor-sample-springboot -am \
+        -DskipTests -Dmaven.javadoc.skip=true -Dmaven.source.skip=true \
+        package && \
+    ADMIN_JAR=$(find xxl-job-admin/target -maxdepth 1 -name 'xxl-job-admin-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1) && \
+    EXEC_JAR=$(find xxl-job-executor-samples/xxl-job-executor-sample-springboot/target -maxdepth 1 -name 'xxl-job-executor-sample-springboot-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1) && \
+    cp "$ADMIN_JAR" /build/xxl-job-admin.jar && \
+    cp "$EXEC_JAR" /build/xxl-job-executor.jar
+
+
+FROM eclipse-temurin:17-jre AS admin
+
+ENV PARAMS=""
+ENV JAVA_OPTS="-Xms256m -Xmx512m"
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+COPY --from=builder /build/xxl-job-admin.jar /app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["sh", "-c", "exec java ${LOG_HOME:+-DLOG_HOME=$LOG_HOME} $JAVA_OPTS -jar /app.jar $PARAMS"]
+
+
+FROM eclipse-temurin:17-jre AS executor
+
+ENV PARAMS=""
+ENV JAVA_OPTS="-Xms128m -Xmx256m"
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+COPY --from=builder /build/xxl-job-executor.jar /app.jar
+
+EXPOSE 8081 9999
+
+ENTRYPOINT ["sh", "-c", "exec java ${LOG_HOME:+-DLOG_HOME=$LOG_HOME} $JAVA_OPTS -jar /app.jar $PARAMS"]
