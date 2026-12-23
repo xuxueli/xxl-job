@@ -430,7 +430,7 @@ export function ExecutorsPage() {
             form={form}
             layout="vertical"
             className="mt-4"
-            onFinish={() => void handleSubmit()}
+            onFinish={() => void handleSave()}
           >
             <button type="submit" hidden />
             <Form.Item
