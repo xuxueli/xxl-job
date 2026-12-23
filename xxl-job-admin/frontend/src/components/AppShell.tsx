@@ -198,8 +198,12 @@ export function AppShell() {
       danger: true,
       label: <span data-testid="menu-sign-out">{t('header.signOut')}</span>,
       onClick: async () => {
-        await logout();
-        message.success(t('auth.loggedOut'));
+        const ok = await logout();
+        if (ok) {
+          message.success(t('auth.loggedOut'));
+        } else {
+          message.warning(t('common.operationFailed'));
+        }
       },
     },
   ];

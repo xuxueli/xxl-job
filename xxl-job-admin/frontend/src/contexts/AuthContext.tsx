@@ -13,7 +13,7 @@ interface AuthContextValue {
   isAdmin: boolean;
   contextPath: string;
   refreshMe: () => Promise<MeInfo | null>;
-  logout: () => Promise<void>;
+  logout: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -56,11 +56,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result.data ?? null;
   }, [refetch]);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (): Promise<boolean> => {
+    let serverLogoutOk = true;
     try {
       await logoutApi();
     } catch {
-      // Continue local logout even if server-side logout request fails
+      serverLogoutOk = false;
     } finally {
       queryClient.clear();
       queryClient.setQueryData<MeInfo>(['me'], {
@@ -69,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       navigate('/login', { replace: true });
     }
+    return serverLogoutOk;
   }, [navigate, queryClient]);
 
   const value = useMemo<AuthContextValue>(

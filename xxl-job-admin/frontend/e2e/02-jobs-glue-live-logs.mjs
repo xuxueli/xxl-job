@@ -191,97 +191,103 @@ export async function run() {
     const glueJobName = `e2e-glue-shell-${uniqueSuffix}`;
     let createdJobId = null;
     let copiedJobId = null;
+    const pendingJobIds = new Set();
 
-    await step('Create new GLUE_SHELL job with inline Next 5 Trigger Times preview', async () => {
-      await browser.clickTestId('nav-jobs');
-      await browser.waitTestId('jobs-page');
-      await browser.waitTestId('jobs-create-btn');
-      await sleep(150);
-      await browser.clickTestId('jobs-create-btn');
-      await browser.waitTestId('job-form-modal');
-      await sleep(250);
+    try {
+      await step('Create new GLUE_SHELL job with inline Next 5 Trigger Times preview', async () => {
+        await browser.clickTestId('nav-jobs');
+        await browser.waitTestId('jobs-page');
+        await browser.waitTestId('jobs-create-btn');
+        await sleep(150);
+        await browser.clickTestId('jobs-create-btn');
+        await browser.waitTestId('job-form-modal');
+        await sleep(250);
 
-      await browser.fillTestId('job-form-name', glueJobName);
-      await browser.fillTestId('job-form-author', 'e2e-author');
+        await browser.fillTestId('job-form-name', glueJobName);
+        await browser.fillTestId('job-form-author', 'e2e-author');
 
-      // Test inline preview next 5 trigger times
-      await browser.clickTestId('job-form-preview-next-btn');
-      await browser.waitTestId('job-form-next-runs-preview', { timeoutMs: 10_000 });
-      const previewTagCount = browser.evalJs(
-        `document.querySelectorAll('[data-testid="job-form-next-runs-preview"] .ant-tag').length`,
-      );
-      assert(
-        previewTagCount === 5,
-        `Expected 5 inline next-run preview tags, got: ${previewTagCount}`,
-      );
+        // Test inline preview next 5 trigger times
+        await browser.clickTestId('job-form-preview-next-btn');
+        await browser.waitTestId('job-form-next-runs-preview', { timeoutMs: 10_000 });
+        const previewTagCount = browser.evalJs(
+          `document.querySelectorAll('[data-testid="job-form-next-runs-preview"] .ant-tag').length`,
+        );
+        assert(
+          previewTagCount === 5,
+          `Expected 5 inline next-run preview tags, got: ${previewTagCount}`,
+        );
 
-      // Switch glueType to GLUE (Shell)
-      await browser.selectAntOption('job-form-glue-type', 'GLUE (Shell)');
-      await browser.waitForFn(
-        `(() => {
+        // Switch glueType to GLUE (Shell)
+        await browser.selectAntOption('job-form-glue-type', 'GLUE (Shell)');
+        await browser.waitForFn(
+          `(() => {
           const el = document.querySelector('[data-testid="job-form-handler"]');
           const input = el?.tagName === 'INPUT' ? el : el?.querySelector('input');
           return Boolean(input && input.disabled);
         })()`,
-        { label: 'job-form-handler disabled for GLUE_SHELL' },
-      );
+          { label: 'job-form-handler disabled for GLUE_SHELL' },
+        );
 
-      await browser.clickModalOk('job-form-modal');
-      await browser.waitTestIdHidden('job-form-modal', { timeoutMs: 15_000 });
+        await browser.clickModalOk('job-form-modal');
+        await browser.waitTestIdHidden('job-form-modal', { timeoutMs: 15_000 });
 
-      await browser.fillTestId('jobs-filter-name', glueJobName);
-      await browser.clickTestId('jobs-search-btn');
-      createdJobId = await browser.waitForFn(findJobIdByNameExpr(glueJobName), {
-        label: `created job ${glueJobName} in table`,
-      });
-      assert(
-        Number.isFinite(createdJobId) && createdJobId > 0,
-        `Invalid createdJobId: ${createdJobId}`,
-      );
-    });
-
-    await step(
-      'Edit GLUE_SHELL script in Monaco IDE, save v1 & v2, and verify Monaco Side-by-Side Diff',
-      async () => {
-        await browser.clickTestId(`job-glue-btn-${createdJobId}`);
-        await browser.waitTestId('job-code-page', { timeoutMs: 15_000 });
-        await browser.waitVisible('[data-testid="monaco-code-editor"] .monaco-editor .view-lines', {
-          timeoutMs: 20_000,
+        await browser.fillTestId('jobs-filter-name', glueJobName);
+        await browser.clickTestId('jobs-search-btn');
+        createdJobId = await browser.waitForFn(findJobIdByNameExpr(glueJobName), {
+          label: `created job ${glueJobName} in table`,
         });
+        assert(
+          Number.isFinite(createdJobId) && createdJobId > 0,
+          `Invalid createdJobId: ${createdJobId}`,
+        );
+        pendingJobIds.add(createdJobId);
+      });
 
-        const editMonacoAndSave = async (markerLine, remark) => {
-          browser.click('[data-testid="monaco-code-editor"] .monaco-editor .view-lines');
-          browser.press('Enter');
-          browser.keyboardInsertText(markerLine);
-          await browser.waitForFn(
-            `(() => {
+      await step(
+        'Edit GLUE_SHELL script in Monaco IDE, save v1 & v2, and verify Monaco Side-by-Side Diff',
+        async () => {
+          await browser.clickTestId(`job-glue-btn-${createdJobId}`);
+          await browser.waitTestId('job-code-page', { timeoutMs: 15_000 });
+          await browser.waitVisible(
+            '[data-testid="monaco-code-editor"] .monaco-editor .view-lines',
+            {
+              timeoutMs: 20_000,
+            },
+          );
+
+          const editMonacoAndSave = async (markerLine, remark) => {
+            browser.click('[data-testid="monaco-code-editor"] .monaco-editor .view-lines');
+            browser.press('Enter');
+            browser.keyboardInsertText(markerLine);
+            await browser.waitForFn(
+              `(() => {
             const lines = document.querySelector('[data-testid="monaco-code-editor"] .monaco-editor .view-lines');
             const normalized = (lines?.innerText || '').replace(/\\u00a0/g, ' ');
             return normalized.includes(${JSON.stringify(markerLine)});
           })()`,
-            { label: `Monaco editor contains "${markerLine}"` },
-          );
-          await browser.clickTestId('jobcode-save-btn');
-          await browser.waitTestId('jobcode-save-modal');
-          await browser.fillTestId('jobcode-remark-input', remark);
-          await browser.clickModalOk('jobcode-save-modal');
-          await browser.waitTestIdHidden('jobcode-save-modal', { timeoutMs: 15_000 });
-          await browser.waitForFn(
-            `(() => {
+              { label: `Monaco editor contains "${markerLine}"` },
+            );
+            await browser.clickTestId('jobcode-save-btn');
+            await browser.waitTestId('jobcode-save-modal');
+            await browser.fillTestId('jobcode-remark-input', remark);
+            await browser.clickModalOk('jobcode-save-modal');
+            await browser.waitTestIdHidden('jobcode-save-modal', { timeoutMs: 15_000 });
+            await browser.waitForFn(
+              `(() => {
             const panel = document.querySelector('[data-testid="jobcode-history-panel"]');
             return Boolean(panel && (panel.innerText || '').includes(${JSON.stringify(remark)}));
           })()`,
-            { label: `revision "${remark}" in history panel` },
-          );
-        };
+              { label: `revision "${remark}" in history panel` },
+            );
+          };
 
-        const v1Remark = 'E2E shell version 1';
-        const v2Remark = 'E2E shell version 2';
-        await editMonacoAndSave('# E2E_V1_MARKER', v1Remark);
-        await editMonacoAndSave('# E2E_V2_MARKER', v2Remark);
+          const v1Remark = 'E2E shell version 1';
+          const v2Remark = 'E2E shell version 2';
+          await editMonacoAndSave('# E2E_V1_MARKER', v1Remark);
+          await editMonacoAndSave('# E2E_V2_MARKER', v2Remark);
 
-        // Find the v1 revision card so original (v1) differs from modified (v2)
-        const v1RevId = browser.evalJs(`(() => {
+          // Find the v1 revision card so original (v1) differs from modified (v2)
+          const v1RevId = browser.evalJs(`(() => {
         const cards = Array.from(document.querySelectorAll('[data-testid^="jobcode-revision-"]'));
         for (const card of cards) {
           if ((card.innerText || '').includes(${JSON.stringify(v1Remark)})) {
@@ -291,106 +297,129 @@ export async function run() {
         }
         return null;
       })()`);
-        assert(v1RevId, 'Could not locate v1 revision card in history panel');
+          assert(v1RevId, 'Could not locate v1 revision card in history panel');
 
-        await browser.clickTestId(`jobcode-diff-btn-${v1RevId}`);
-        await browser.waitTestId('jobcode-diff-modal');
-        await browser.waitTestId('monaco-diff-viewer');
-        await browser.waitVisible('[data-testid="monaco-diff-viewer"] .monaco-diff-editor', {
-          timeoutMs: 20_000,
-        });
+          await browser.clickTestId(`jobcode-diff-btn-${v1RevId}`);
+          await browser.waitTestId('jobcode-diff-modal');
+          await browser.waitTestId('monaco-diff-viewer');
+          await browser.waitVisible('[data-testid="monaco-diff-viewer"] .monaco-diff-editor', {
+            timeoutMs: 20_000,
+          });
 
-        // Verify Split / Inline / Wrap controls
-        const initialSplit = browser.evalJs(
-          `document.querySelector('[data-testid="diff-mode-split"]')?.classList.contains('ant-btn-primary')`,
-        );
-        assert(initialSplit, 'Expected diff-mode-split active by default');
+          // Verify Split / Inline / Wrap controls
+          const initialSplit = browser.evalJs(
+            `document.querySelector('[data-testid="diff-mode-split"]')?.classList.contains('ant-btn-primary')`,
+          );
+          assert(initialSplit, 'Expected diff-mode-split active by default');
 
-        await browser.clickTestId('diff-mode-inline');
-        await browser.waitForFn(
-          `document.querySelector('[data-testid="diff-mode-inline"]')?.classList.contains('ant-btn-primary')`,
-          { label: 'diff-mode-inline active' },
-        );
+          await browser.clickTestId('diff-mode-inline');
+          await browser.waitForFn(
+            `document.querySelector('[data-testid="diff-mode-inline"]')?.classList.contains('ant-btn-primary')`,
+            { label: 'diff-mode-inline active' },
+          );
 
-        await browser.clickTestId('diff-mode-split');
-        await browser.waitForFn(
-          `document.querySelector('[data-testid="diff-mode-split"]')?.classList.contains('ant-btn-primary')`,
-          { label: 'diff-mode-split re-activated' },
-        );
+          await browser.clickTestId('diff-mode-split');
+          await browser.waitForFn(
+            `document.querySelector('[data-testid="diff-mode-split"]')?.classList.contains('ant-btn-primary')`,
+            { label: 'diff-mode-split re-activated' },
+          );
 
-        await browser.clickTestId('diff-wrap-toggle');
-        await browser.waitForFn(
-          `document.querySelector('[data-testid="diff-wrap-toggle"]')?.getAttribute('aria-checked') === 'true'`,
-          { label: 'diff-wrap-toggle enabled' },
-        );
-        await browser.waitForNoToasts();
-        browser.screenshot('05-glue-monaco-diff');
+          await browser.clickTestId('diff-wrap-toggle');
+          await browser.waitForFn(
+            `document.querySelector('[data-testid="diff-wrap-toggle"]')?.getAttribute('aria-checked') === 'true'`,
+            { label: 'diff-wrap-toggle enabled' },
+          );
+          await browser.waitForNoToasts();
+          browser.screenshot('05-glue-monaco-diff');
 
-        await browser.closeModal('jobcode-diff-modal');
-        await browser.clickTestId('jobcode-back-btn');
-        await browser.waitTestId('jobs-page');
-      },
-    );
-
-    await step('Start, Stop, Copy, and cleanly Delete test jobs', async () => {
-      await browser.fillTestId('jobs-filter-name', glueJobName);
-      await browser.clickTestId('jobs-search-btn');
-      await browser.waitTestId(`job-status-switch-${createdJobId}`);
-
-      // Start job
-      await browser.clickTestId(`job-status-switch-${createdJobId}`);
-      await browser.waitForFn(
-        `document.querySelector('[data-testid="job-status-switch-${createdJobId}"]')?.getAttribute('aria-checked') === 'true'`,
-        { label: `job #${createdJobId} started` },
+          await browser.closeModal('jobcode-diff-modal');
+          await browser.clickTestId('jobcode-back-btn');
+          await browser.waitTestId('jobs-page');
+        },
       );
 
-      // Stop job
-      await browser.clickTestId(`job-status-switch-${createdJobId}`);
-      await browser.waitForFn(
-        `document.querySelector('[data-testid="job-status-switch-${createdJobId}"]')?.getAttribute('aria-checked') === 'false'`,
-        { label: `job #${createdJobId} stopped` },
-      );
+      await step('Start, Stop, Copy, and cleanly Delete test jobs', async () => {
+        await browser.fillTestId('jobs-filter-name', glueJobName);
+        await browser.clickTestId('jobs-search-btn');
+        await browser.waitTestId(`job-status-switch-${createdJobId}`);
 
-      // Copy job (localized suffix: (副本) in zh-CN / zh-TC, (Copy) in en)
-      await browser.clickTestId(`job-copy-btn-${createdJobId}`);
-      await browser.waitTestId('job-form-modal');
-      const copyInputVal = browser.evalJs(`(() => {
+        // Start job
+        await browser.clickTestId(`job-status-switch-${createdJobId}`);
+        await browser.waitForFn(
+          `document.querySelector('[data-testid="job-status-switch-${createdJobId}"]')?.getAttribute('aria-checked') === 'true'`,
+          { label: `job #${createdJobId} started` },
+        );
+
+        // Stop job
+        await browser.clickTestId(`job-status-switch-${createdJobId}`);
+        await browser.waitForFn(
+          `document.querySelector('[data-testid="job-status-switch-${createdJobId}"]')?.getAttribute('aria-checked') === 'false'`,
+          { label: `job #${createdJobId} stopped` },
+        );
+
+        // Copy job (localized suffix: (副本) in zh-CN / zh-TC, (Copy) in en)
+        await browser.clickTestId(`job-copy-btn-${createdJobId}`);
+        await browser.waitTestId('job-form-modal');
+        const copyInputVal = browser.evalJs(`(() => {
         const el = document.querySelector('[data-testid="job-form-name"]');
         const input = el?.tagName === 'INPUT' ? el : el?.querySelector('input');
         return input ? input.value : '';
       })()`);
-      assert(
-        copyInputVal === `${glueJobName} (副本)` || copyInputVal === `${glueJobName} (Copy)`,
-        `Expected localized copied job name for "${glueJobName}", got: "${copyInputVal}"`,
-      );
-      const copiedJobName = copyInputVal;
-      await browser.clickModalOk('job-form-modal');
-      await browser.waitTestIdHidden('job-form-modal', { timeoutMs: 15_000 });
+        assert(
+          copyInputVal === `${glueJobName} (副本)` || copyInputVal === `${glueJobName} (Copy)`,
+          `Expected localized copied job name for "${glueJobName}", got: "${copyInputVal}"`,
+        );
+        const copiedJobName = copyInputVal;
+        await browser.clickModalOk('job-form-modal');
+        await browser.waitTestIdHidden('job-form-modal', { timeoutMs: 15_000 });
 
-      copiedJobId = await browser.waitForFn(findJobIdByNameExpr(copiedJobName), {
-        label: `copied job "${copiedJobName}" in table`,
+        copiedJobId = await browser.waitForFn(findJobIdByNameExpr(copiedJobName), {
+          label: `copied job "${copiedJobName}" in table`,
+        });
+        assert(
+          Number.isFinite(copiedJobId) && copiedJobId > 0 && copiedJobId !== createdJobId,
+          `Invalid copiedJobId: ${copiedJobId}`,
+        );
+        pendingJobIds.add(copiedJobId);
+
+        // Delete copied job
+        await browser.clickTestId(`job-delete-btn-${copiedJobId}`);
+        await browser.confirmPopconfirm();
+        await browser.waitForFn(
+          `!document.querySelector('[data-testid="jobs-table"] tbody tr[data-row-key="${copiedJobId}"]')`,
+          { label: `copied job #${copiedJobId} removed` },
+        );
+        pendingJobIds.delete(copiedJobId);
+
+        // Delete original test job
+        await browser.clickTestId(`job-delete-btn-${createdJobId}`);
+        await browser.confirmPopconfirm();
+        await browser.waitForFn(
+          `!document.querySelector('[data-testid="jobs-table"] tbody tr[data-row-key="${createdJobId}"]')`,
+          { label: `test job #${createdJobId} removed` },
+        );
+        pendingJobIds.delete(createdJobId);
       });
-      assert(
-        Number.isFinite(copiedJobId) && copiedJobId > 0 && copiedJobId !== createdJobId,
-        `Invalid copiedJobId: ${copiedJobId}`,
-      );
-
-      // Delete copied job
-      await browser.clickTestId(`job-delete-btn-${copiedJobId}`);
-      await browser.confirmPopconfirm();
-      await browser.waitForFn(
-        `!document.querySelector('[data-testid="jobs-table"] tbody tr[data-row-key="${copiedJobId}"]')`,
-        { label: `copied job #${copiedJobId} removed` },
-      );
-
-      // Delete original test job
-      await browser.clickTestId(`job-delete-btn-${createdJobId}`);
-      await browser.confirmPopconfirm();
-      await browser.waitForFn(
-        `!document.querySelector('[data-testid="jobs-table"] tbody tr[data-row-key="${createdJobId}"]')`,
-        { label: `test job #${createdJobId} removed` },
-      );
-    });
+    } finally {
+      if (pendingJobIds.size > 0) {
+        const ids = Array.from(pendingJobIds);
+        try {
+          browser.evalJs(`(async () => {
+            const body = new URLSearchParams();
+            for (const id of ${JSON.stringify(ids)}) body.append('ids[]', String(id));
+            await fetch(${JSON.stringify(`${config.contextPath}/jobinfo/delete`)}, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+              body: body.toString(),
+            }).catch(() => {});
+          })()`);
+          await sleep(400);
+        } catch {
+          // Best-effort cleanup
+        }
+      }
+    }
   });
 }
 
