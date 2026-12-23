@@ -1,0 +1,79 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: xxl-job-modern-mysql
+    environment:
+      LANG: C.UTF-8
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pwd}
+      MYSQL_DATABASE: xxl_job
+    volumes:
+      - ./mysql-utf8mb4.cnf:/etc/mysql/conf.d/utf8mb4.cnf:ro
+      - ../doc/db/tables_xxl_job.sql:/docker-entrypoint-initdb.d/tables_xxl_job.sql:ro
+      - xxl-job-mysql-data:/var/lib/mysql
+    command: >-
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - xxl-job-network
+
+  xxl-job-admin:
+    image: xxl-job-admin:modern-ui
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.modern-ui
+      target: admin
+    container_name: xxl-job-modern-admin
+    environment:
+      PARAMS: >-
+        --spring.datasource.url=jdbc:mysql://mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+        --spring.datasource.username=root
+        --spring.datasource.password=${MYSQL_ROOT_PASSWORD:-root_pwd}
+        --server.port=8080
+        --server.servlet.context-path=${XXL_JOB_ADMIN_CONTEXT_PATH:-/}
+        --server.forward-headers-strategy=framework
+    ports:
+      - "${XXL_JOB_BIND_HOST:-127.0.0.1}:8088:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/v2/api/me >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - xxl-job-network
+
+  xxl-job-executor-sample-springboot:
+    image: xxl-job-executor-sample-springboot:modern-ui
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.modern-ui
+      target: executor
+    container_name: xxl-job-modern-executor
+    environment:
+      PARAMS: >-
+        --xxl.job.admin.addresses=http://xxl-job-admin:8080
+        --xxl.job.executor.appname=xxl-job-executor-sample
+        --xxl.job.executor.address=http://xxl-job-executor-sample-springboot:9999/
+        --xxl.job.executor.port=9999
+        --xxl.job.executor.accessToken=default_token
+    depends_on:
+      xxl-job-admin:
+        condition: service_healthy
+    networks:
+      - xxl-job-network
+
+volumes:
+  xxl-job-mysql-data:
+
+networks:
+  xxl-job-network:
+    driver: bridge

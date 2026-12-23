@@ -1,0 +1,8 @@
+.git
+.gitignore
+.idea
+*.iml
+.DS_Store
+**/target
+**/node_modules
+xxl-job-admin/frontend/.vite
