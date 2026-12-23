@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { fetchMe, getContextPath, logoutApi, setUnauthorizedHandler } from '../api/client';
@@ -22,6 +22,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const lastAuthUserRef = useRef<string | null>(null);
+
+  const clearUserQueries = useCallback(() => {
+    const predicate = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== 'me';
+    void queryClient.cancelQueries({ predicate });
+    queryClient.removeQueries({ predicate });
+  }, [queryClient]);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['me'],
@@ -30,6 +37,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
+
+  // Purge user-scoped cache whenever authentication drops or switches to a different account
+  useEffect(() => {
+    if (data?.authenticated) {
+      const currentUser = data.username ?? '';
+      if (lastAuthUserRef.current !== null && lastAuthUserRef.current !== currentUser) {
+        clearUserQueries();
+      }
+      lastAuthUserRef.current = currentUser;
+    } else if (data && !data.authenticated) {
+      if (lastAuthUserRef.current !== null) {
+        clearUserQueries();
+        lastAuthUserRef.current = null;
+      }
+    }
+  }, [clearUserQueries, data]);
 
   // Sync serverI18n once if user has not manually chosen a language
   useEffect(() => {
@@ -40,6 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      lastAuthUserRef.current = null;
+      void queryClient.cancelQueries();
+      queryClient.clear();
       queryClient.setQueryData<MeInfo>(['me'], {
         authenticated: false,
         contextPath: getContextPath(),
@@ -63,6 +89,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       serverLogoutOk = false;
     } finally {
+      lastAuthUserRef.current = null;
+      void queryClient.cancelQueries();
       queryClient.clear();
       queryClient.setQueryData<MeInfo>(['me'], {
         authenticated: false,

@@ -64,7 +64,7 @@ interface LogDetailModalState {
 export function LogsPage() {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const { isAdmin } = useAuth();
+  const { me, isAdmin } = useAuth();
   const { token } = theme.useToken();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -87,6 +87,8 @@ export function LogsPage() {
     if (urlJobGroupParam !== null) {
       setJobGroup(parseGroupParam(urlJobGroupParam));
       setPage(1);
+    } else if (urlJobIdParam !== null) {
+      setJobGroup(0);
     }
     if (urlJobIdParam !== null) {
       setJobId(parseJobIdParam(urlJobIdParam));
@@ -118,39 +120,100 @@ export function LogsPage() {
     return m;
   }, [jobGroups]);
 
+  const permissionsReady = isAdmin || !bootLoading;
   const noExecutorPermission = !isAdmin && !bootLoading && jobGroups.length === 0;
+  const hasValidNonAdminGroup = jobGroups.some((g) => g.id === jobGroup);
 
-  // Non-admins must pick a permitted group (> 0); clamp unauthorized/missing group IDs
+  const needsDeepLinkGroupResolve =
+    !isAdmin && !bootLoading && jobGroups.length > 0 && !hasValidNonAdminGroup && jobId > 0;
+  const permittedGroupIdsKey = useMemo(() => jobGroups.map((g) => g.id).join(','), [jobGroups]);
+
+  const { data: resolvedDeepLinkGroup, isLoading: resolvingDeepLinkGroup } = useQuery({
+    queryKey: ['resolveDeepLinkJobGroup', me?.username ?? '', permittedGroupIdsKey, jobId],
+    enabled: needsDeepLinkGroupResolve,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const results = await Promise.allSettled(
+        jobGroups.map(async (g) => {
+          const jobs = await fetchJobsByGroup(g.id);
+          return jobs.some((j) => j.id === jobId) ? g.id : null;
+        }),
+      );
+      for (const res of results) {
+        if (res.status === 'fulfilled' && res.value !== null) {
+          return res.value;
+        }
+      }
+      return 0;
+    },
+  });
+
+  // Non-admins must pick a permitted group (> 0); resolve deep-link jobId first before clamping
   useEffect(() => {
-    if (!isAdmin && jobGroups.length > 0) {
-      const valid = jobGroups.some((g) => g.id === jobGroup);
-      if (!valid) {
+    if (isAdmin || bootLoading || jobGroups.length === 0) return;
+    if (hasValidNonAdminGroup) return;
+
+    if (jobId > 0) {
+      if (resolvingDeepLinkGroup || resolvedDeepLinkGroup === undefined) return;
+      if (resolvedDeepLinkGroup > 0) {
+        setJobGroup(resolvedDeepLinkGroup);
+      } else {
         setJobGroup(jobGroups[0].id);
         setJobId(0);
       }
+      return;
     }
-  }, [isAdmin, jobGroup, jobGroups]);
+
+    setJobGroup(jobGroups[0].id);
+    setJobId(0);
+  }, [
+    bootLoading,
+    hasValidNonAdminGroup,
+    isAdmin,
+    jobGroups,
+    jobId,
+    resolvedDeepLinkGroup,
+    resolvingDeepLinkGroup,
+  ]);
 
   const effectiveJobGroup = useMemo(() => {
     if (isAdmin) return jobGroup;
     if (jobGroups.length === 0) return 0;
-    return jobGroups.some((g) => g.id === jobGroup) ? jobGroup : jobGroups[0].id;
-  }, [isAdmin, jobGroup, jobGroups]);
+    if (hasValidNonAdminGroup) return jobGroup;
+    if (needsDeepLinkGroupResolve) return 0;
+    return jobGroups[0].id;
+  }, [hasValidNonAdminGroup, isAdmin, jobGroup, jobGroups, needsDeepLinkGroupResolve]);
+
+  const canQueryLogs =
+    permissionsReady &&
+    !noExecutorPermission &&
+    !needsDeepLinkGroupResolve &&
+    (isAdmin || effectiveJobGroup > 0);
+  const canClearLogs =
+    permissionsReady && !noExecutorPermission && (isAdmin || jobGroups.length > 0);
 
   // Dynamically load jobs for the selected filter group (0 = all permitted groups)
   const { data: groupJobs = [] } = useQuery({
     queryKey: ['jobsByGroup', effectiveJobGroup],
     queryFn: () => fetchJobsByGroup(effectiveJobGroup),
-    enabled: !noExecutorPermission && (isAdmin || effectiveJobGroup > 0),
+    enabled: canQueryLogs,
   });
 
   // Dynamically load jobs for the Clear Logs modal's own selected group
   const clearQueryGroup =
     typeof watchedClearGroup === 'number' ? watchedClearGroup : effectiveJobGroup;
+  const clearGroupValid =
+    isAdmin ||
+    (typeof watchedClearGroup === 'number' &&
+      watchedClearGroup > 0 &&
+      jobGroups.some((g) => g.id === watchedClearGroup));
   const { data: clearModalJobs = [] } = useQuery({
     queryKey: ['jobsByGroup', clearQueryGroup],
     queryFn: () => fetchJobsByGroup(clearQueryGroup),
-    enabled: clearModalOpen && !noExecutorPermission && (isAdmin || clearQueryGroup > 0),
+    enabled:
+      clearModalOpen &&
+      canClearLogs &&
+      (isAdmin || (clearQueryGroup > 0 && jobGroups.some((g) => g.id === clearQueryGroup))),
   });
 
   const jobNameMap = useMemo(() => {
@@ -170,7 +233,7 @@ export function LogsPage() {
     refetch,
   } = useQuery({
     queryKey: ['logs', page, pageSize, effectiveJobGroup, jobId, logStatus, filterTimeStr],
-    enabled: !noExecutorPermission && (isAdmin || effectiveJobGroup > 0),
+    enabled: canQueryLogs,
     queryFn: () =>
       fetchLogsPage({
         offset: (page - 1) * pageSize,
@@ -206,8 +269,17 @@ export function LogsPage() {
   };
 
   const openClearModal = () => {
+    if (!canClearLogs) return;
+    const defaultGroup = isAdmin
+      ? effectiveJobGroup
+      : jobGroups.some((g) => g.id === effectiveJobGroup)
+        ? effectiveJobGroup
+        : jobGroups[0]?.id;
+    if (!isAdmin && (!defaultGroup || defaultGroup <= 0)) {
+      return;
+    }
     clearForm.setFieldsValue({
-      jobGroup: isAdmin ? effectiveJobGroup : effectiveJobGroup || jobGroups[0]?.id || 0,
+      jobGroup: defaultGroup ?? 0,
       jobId: jobId || 0,
       type: 1,
     });
@@ -215,10 +287,18 @@ export function LogsPage() {
   };
 
   const handleClearSubmit = async () => {
+    if (!canClearLogs) {
+      message.error(t('jobs.noExecutorPermission'));
+      return;
+    }
     let values: { jobGroup: number; jobId: number; type: number };
     try {
       values = await clearForm.validateFields();
     } catch {
+      return;
+    }
+    if (!isAdmin && (!values.jobGroup || !jobGroups.some((g) => g.id === values.jobGroup))) {
+      message.error(t('jobs.noExecutorPermission'));
       return;
     }
     setClearing(true);
@@ -226,7 +306,7 @@ export function LogsPage() {
       await clearLogs(values.jobGroup, values.jobId ?? 0, values.type);
       message.success(t('logs.clearSuccess'));
       setClearModalOpen(false);
-      void refetch();
+      if (canQueryLogs) void refetch();
     } catch (err) {
       message.error(err instanceof Error ? err.message : t('common.operationFailed'));
     } finally {
@@ -416,8 +496,10 @@ export function LogsPage() {
         <Space>
           <Button
             icon={<ReloadOutlined />}
-            onClick={() => void refetch()}
-            disabled={noExecutorPermission}
+            onClick={() => {
+              if (canQueryLogs) void refetch();
+            }}
+            disabled={!canQueryLogs}
             data-testid="logs-refresh-btn"
           >
             {t('common.refresh')}
@@ -426,7 +508,7 @@ export function LogsPage() {
             danger
             icon={<ClearOutlined />}
             onClick={openClearModal}
-            disabled={noExecutorPermission}
+            disabled={!canClearLogs}
             data-testid="logs-clear-btn"
           >
             {t('logs.clearLogs')}
@@ -511,8 +593,9 @@ export function LogsPage() {
           <Button
             type="primary"
             icon={<SearchOutlined />}
-            disabled={noExecutorPermission}
+            disabled={!canQueryLogs}
             onClick={() => {
+              if (!canQueryLogs) return;
               setPage(1);
               syncUrlParams(effectiveJobGroup, jobId, logStatus);
               void refetch();
@@ -521,11 +604,7 @@ export function LogsPage() {
           >
             {t('common.search')}
           </Button>
-          <Button
-            onClick={handleReset}
-            disabled={noExecutorPermission}
-            data-testid="logs-reset-btn"
-          >
+          <Button onClick={handleReset} disabled={!canQueryLogs} data-testid="logs-reset-btn">
             {t('common.reset')}
           </Button>
         </Space>
@@ -536,14 +615,14 @@ export function LogsPage() {
         <Table<XxlJobLogDTO>
           rowKey="id"
           columns={columns}
-          dataSource={noExecutorPermission ? [] : (logsPage?.data ?? [])}
-          loading={isLoading}
+          dataSource={canQueryLogs ? (logsPage?.data ?? []) : []}
+          loading={isLoading || (!isAdmin && (bootLoading || resolvingDeepLinkGroup))}
           scroll={{ x: 1080 }}
           data-testid="logs-table"
           pagination={{
             current: page,
             pageSize,
-            total: noExecutorPermission ? 0 : (logsPage?.total ?? 0),
+            total: canQueryLogs ? (logsPage?.total ?? 0) : 0,
             showSizeChanger: true,
             showTotal: (total) => t('common.totalItems', { total }),
             onChange: (p, ps) => {
@@ -672,7 +751,7 @@ export function LogsPage() {
         onCancel={() => setClearModalOpen(false)}
         onOk={() => void handleClearSubmit()}
         confirmLoading={clearing}
-        okButtonProps={{ danger: true }}
+        okButtonProps={{ danger: true, disabled: !canClearLogs || !clearGroupValid }}
         okText={t('logs.clearLogs')}
         cancelText={t('common.cancel')}
         title={t('logs.clearModalTitle')}

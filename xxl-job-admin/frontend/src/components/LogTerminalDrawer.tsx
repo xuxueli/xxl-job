@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 import { fetchLogDetail, fetchLogDetailCat, killLog } from '../api/client';
 import type { XxlJobLogDTO } from '../types/api';
 import { copyText } from '../utils/clipboard';
-import { type ParsedLine, parseSafeFormattedLines } from '../utils/safeText';
 
 interface LogTerminalDrawerProps {
   log: XxlJobLogDTO | null;
@@ -28,7 +27,7 @@ export function LogTerminalDrawer({ log, open, onClose, onKilled }: LogTerminalD
   const { t } = useTranslation();
   const { message } = App.useApp();
 
-  const [lines, setLines] = useState<ParsedLine[]>([]);
+  const [lines, setLines] = useState<string[]>([]);
   const [rawPlainBuffer, setRawPlainBuffer] = useState<string>('');
   const [streaming, setStreaming] = useState(false);
   const [isEnd, setIsEnd] = useState(false);
@@ -81,10 +80,10 @@ export function LogTerminalDrawer({ log, open, onClose, onKilled }: LogTerminalD
 
         if (res && typeof res.toLineNum === 'number') {
           if (res.fromLineNum === expectedFrom && res.logContent) {
-            const parsed = parseSafeFormattedLines(res.logContent);
-            const plainChunk = parsed.map((l) => l.segments.map((s) => s.text).join('')).join('\n');
-            setLines((prev) => [...prev, ...parsed]);
-            setRawPlainBuffer((prev) => (prev ? `${prev}\n${plainChunk}` : plainChunk));
+            const normalized = res.logContent.replace(/\r\n/g, '\n');
+            const chunkLines = normalized.split('\n');
+            setLines((prev) => [...prev, ...chunkLines]);
+            setRawPlainBuffer((prev) => (prev ? `${prev}\n${normalized}` : normalized));
           }
           if (res.fromLineNum === expectedFrom && res.toLineNum >= expectedFrom) {
             fromLineRef.current = res.toLineNum + 1;
@@ -342,17 +341,7 @@ export function LogTerminalDrawer({ log, open, onClose, onKilled }: LogTerminalD
                 >
                   {lineIdx + 1}
                 </span>
-                <span className="whitespace-pre-wrap break-all">
-                  {line.segments.map((seg, segIdx) =>
-                    seg.bold ? (
-                      <strong key={segIdx} style={{ color: '#ffffff' }}>
-                        {seg.text}
-                      </strong>
-                    ) : (
-                      <span key={segIdx}>{seg.text}</span>
-                    ),
-                  )}
-                </span>
+                <span className="whitespace-pre-wrap break-all">{line}</span>
               </div>
             ))
           )}

@@ -28,10 +28,11 @@ import {
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { fetchJobCode, saveJobCode } from '../api/client';
 import { MonacoCodeEditor } from '../components/MonacoCodeEditor';
 import { MonacoDiffViewer } from '../components/MonacoDiffViewer';
+import { useAuth } from '../contexts/AuthContext';
 import type { XxlJobLogGlue } from '../types/api';
 import { copyText } from '../utils/clipboard';
 import { getGlueTemplate, getMonacoLanguageForGlue } from '../utils/enums';
@@ -41,8 +42,10 @@ export function JobCodePage() {
   const jobId = Number(id);
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
+  const { me, authenticated } = useAuth();
   const navigate = useNavigate();
   const { token } = theme.useToken();
+  const sessionUser = me?.username ?? '';
 
   const [code, setCode] = useState('');
   const [savedCode, setSavedCode] = useState('');
@@ -52,23 +55,38 @@ export function JobCodePage() {
   const [diffRevision, setDiffRevision] = useState<XxlJobLogGlue | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['jobCode', jobId],
+    queryKey: ['jobCode', sessionUser, jobId],
     queryFn: () => fetchJobCode(jobId),
-    enabled: Number.isFinite(jobId) && jobId > 0,
+    enabled: authenticated && Number.isFinite(jobId) && jobId > 0,
   });
 
   useEffect(() => {
-    if (data?.jobInfo) {
+    if (authenticated && data?.jobInfo && data.jobInfo.id === jobId) {
       const initial = data.jobInfo.glueSource || getGlueTemplate(data.jobInfo.glueType);
       setCode(initial);
       setSavedCode(initial);
+      setDiffRevision(null);
+      return;
     }
-  }, [data?.jobInfo]);
+    setCode('');
+    setSavedCode('');
+    setDiffRevision(null);
+  }, [authenticated, data?.jobInfo, jobId]);
 
   const jobInfo = data?.jobInfo;
   const revisions = data?.jobLogGlues ?? [];
   const language = getMonacoLanguageForGlue(jobInfo?.glueType);
   const hasUnsaved = code !== savedCode;
+
+  // Block SPA navigation (sidebar, command palette, breadcrumb, browser back/forward) when unsaved edits exist
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasUnsaved &&
+      authenticated &&
+      nextLocation.pathname !== '/login' &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search),
+  );
 
   // Warn browser tab close/reload if unsaved changes exist
   useEffect(() => {
@@ -94,10 +112,6 @@ export function JobCodePage() {
       cancelText: t('common.cancel'),
       onOk: action,
     });
-  };
-
-  const handleBackToJobs = () => {
-    confirmIfUnsaved(() => navigate('/jobs'));
   };
 
   const handleRevert = () => {
@@ -195,16 +209,7 @@ export function JobCodePage() {
             items={[
               {
                 title: (
-                  <Link
-                    to="/jobs"
-                    onClick={(e) => {
-                      if (hasUnsaved) {
-                        e.preventDefault();
-                        handleBackToJobs();
-                      }
-                    }}
-                    data-testid="jobcode-back-btn"
-                  >
+                  <Link to="/jobs" data-testid="jobcode-back-btn">
                     {t('nav.jobs')}
                   </Link>
                 ),
@@ -410,6 +415,19 @@ export function JobCodePage() {
             />
           )}
         </div>
+      </Modal>
+
+      {/* Unsaved Changes SPA Navigation Blocker Modal */}
+      <Modal
+        open={blocker.state === 'blocked'}
+        title={t('jobCode.unsavedLeaveTitle')}
+        okText={t('jobCode.discard')}
+        okButtonProps={{ danger: true }}
+        cancelText={t('common.cancel')}
+        onOk={() => blocker.proceed?.()}
+        onCancel={() => blocker.reset?.()}
+      >
+        <div data-testid="jobcode-unsaved-modal">{t('jobCode.unsavedLeaveDesc')}</div>
       </Modal>
     </div>
   );

@@ -18,8 +18,14 @@ function decodeHtmlEntities(input: string): string {
     .replaceAll('&amp;', '&');
 }
 
+// Only match known HTML formatting tags (with valid HTML attribute syntax) emitted by XXL-JOB
+// trigger/handle messages so literal angle-bracket text (e.g. `Task<X> OK`, `a < b && c > d`,
+// `a<b && c>d`) is preserved verbatim.
+const KNOWN_FORMAT_TAG_REGEX =
+  /<\/?(?:b|strong|i|em|u|small|code|pre|hr|span|div|p|font|a)(?:\s+[a-zA-Z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/gi;
+
 /**
- * Safely parses backend log/trigger strings that may include `<br>`, `<b>`, `</b>`,
+ * Safely parses backend trigger/handle messages that may include `<br>`, `<b>`, `</b>`,
  * `<span ...>` or escaped HTML entities into pure React-renderable text segments
  * WITHOUT ever using dangerouslySetInnerHTML.
  */
@@ -30,11 +36,10 @@ export function parseSafeFormattedLines(raw?: string | null): ParsedLine[] {
 
   return rawLines.map((line) => {
     const segments: ParsedSegment[] = [];
-    const tokenRegex = /(<\/?b>|<[^>]+>)/gi;
     let isBold = false;
     let lastIndex = 0;
 
-    for (const match of line.matchAll(tokenRegex)) {
+    for (const match of line.matchAll(KNOWN_FORMAT_TAG_REGEX)) {
       const idx = match.index ?? 0;
       if (idx > lastIndex) {
         segments.push({
@@ -43,9 +48,9 @@ export function parseSafeFormattedLines(raw?: string | null): ParsedLine[] {
         });
       }
       const tag = match[0].toLowerCase();
-      if (tag === '<b>') {
+      if (tag === '<b>' || tag === '<strong>') {
         isBold = true;
-      } else if (tag === '</b>') {
+      } else if (tag === '</b>' || tag === '</strong>') {
         isBold = false;
       }
       lastIndex = idx + match[0].length;

@@ -1,4 +1,5 @@
 import { LockOutlined, RollbackOutlined, UserOutlined } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Checkbox, Form, Input, Space, Typography, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,7 @@ interface LoginFormValues {
 export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { authenticated, contextPath, refreshMe } = useAuth();
   const { token } = theme.useToken();
   const [submitting, setSubmitting] = useState(false);
@@ -36,6 +38,9 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await loginApi(values.userName.trim(), values.password, values.remember);
+      const predicate = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== 'me';
+      await queryClient.cancelQueries({ predicate });
+      queryClient.removeQueries({ predicate });
       const nextMe = await refreshMe();
       const cp = nextMe?.contextPath ?? contextPath;
       if (window.location.pathname.endsWith('/v2/login')) {

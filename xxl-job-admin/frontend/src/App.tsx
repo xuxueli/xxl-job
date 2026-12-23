@@ -6,7 +6,7 @@ import zhCNLocale from 'antd/locale/zh_CN';
 import zhTWLocale from 'antd/locale/zh_TW';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HashRouter, Navigate, Route, Routes } from 'react-router';
+import { Navigate, Outlet, RouterProvider, createHashRouter } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { ThemeTokenBridge } from './components/ThemeTokenBridge';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -47,39 +47,53 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function AppRoutes() {
+function RootLayout() {
+  return (
+    <AuthProvider>
+      <Outlet />
+    </AuthProvider>
+  );
+}
+
+function ProtectedShellLayout() {
   const isLoginPathname =
     typeof window !== 'undefined' &&
     window.location.pathname.endsWith('/v2/login') &&
     (!window.location.hash || window.location.hash === '#/' || window.location.hash === '#');
 
+  if (isLoginPathname) {
+    return <Navigate to="/login" replace />;
+  }
+
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route
-        path="/"
-        element={
-          isLoginPathname ? (
-            <Navigate to="/login" replace />
-          ) : (
-            <RequireAuth>
-              <AppShell />
-            </RequireAuth>
-          )
-        }
-      >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="jobs" element={<JobsPage />} />
-        <Route path="jobs/:id/code" element={<JobCodePage />} />
-        <Route path="logs" element={<LogsPage />} />
-        <Route path="executors" element={<ExecutorsPage />} />
-        <Route path="users" element={<UsersPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
+    <RequireAuth>
+      <AppShell />
+    </RequireAuth>
   );
 }
+
+const router = createHashRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      {
+        path: '/',
+        element: <ProtectedShellLayout />,
+        children: [
+          { index: true, element: <Navigate to="/dashboard" replace /> },
+          { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'jobs', element: <JobsPage /> },
+          { path: 'jobs/:id/code', element: <JobCodePage /> },
+          { path: 'logs', element: <LogsPage /> },
+          { path: 'executors', element: <ExecutorsPage /> },
+          { path: 'users', element: <UsersPage /> },
+        ],
+      },
+      { path: '*', element: <Navigate to="/dashboard" replace /> },
+    ],
+  },
+]);
 
 function ThemedRoot() {
   const { isDark, primaryColor } = usePortalTheme();
@@ -110,11 +124,7 @@ function ThemedRoot() {
         <ThemeTokenBridge />
         <AntApp>
           <QueryClientProvider client={queryClient}>
-            <HashRouter>
-              <AuthProvider>
-                <AppRoutes />
-              </AuthProvider>
-            </HashRouter>
+            <RouterProvider router={router} />
           </QueryClientProvider>
         </AntApp>
       </ConfigProvider>

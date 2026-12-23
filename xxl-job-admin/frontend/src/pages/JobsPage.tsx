@@ -177,6 +177,7 @@ export function JobsPage() {
     return m;
   }, [jobGroups]);
 
+  const permissionsReady = isAdmin || !bootLoading;
   const noExecutorPermission = !isAdmin && !bootLoading && jobGroups.length === 0;
 
   // Non-admin users must filter by a permitted jobGroup (> 0); clamp unauthorized/missing group IDs
@@ -195,6 +196,9 @@ export function JobsPage() {
     return jobGroups.some((g) => g.id === jobGroup) ? jobGroup : jobGroups[0].id;
   }, [isAdmin, jobGroup, jobGroups]);
 
+  const canQueryJobs =
+    permissionsReady && !noExecutorPermission && (isAdmin || effectiveJobGroup > 0);
+
   const {
     data: jobsPage,
     isLoading,
@@ -210,7 +214,7 @@ export function JobsPage() {
       appliedFilter.executorHandler,
       appliedFilter.author,
     ],
-    enabled: isAdmin || effectiveJobGroup > 0,
+    enabled: canQueryJobs,
     queryFn: () =>
       fetchJobsPage({
         offset: (page - 1) * pageSize,
@@ -445,6 +449,7 @@ export function JobsPage() {
   };
 
   const handleSearch = () => {
+    if (!canQueryJobs) return;
     setPage(1);
     setAppliedFilter({
       name: nameInput.trim(),
@@ -684,8 +689,10 @@ export function JobsPage() {
         <Space>
           <Button
             icon={<ReloadOutlined />}
-            onClick={() => void refetch()}
-            disabled={noExecutorPermission}
+            onClick={() => {
+              if (canQueryJobs) void refetch();
+            }}
+            disabled={!canQueryJobs}
             data-testid="jobs-refresh-btn"
           >
             {t('common.refresh')}
@@ -694,7 +701,7 @@ export function JobsPage() {
             type="primary"
             icon={<PlusOutlined />}
             onClick={openCreateModal}
-            disabled={noExecutorPermission || jobGroups.length === 0}
+            disabled={!permissionsReady || noExecutorPermission || jobGroups.length === 0}
             data-testid="jobs-create-btn"
           >
             {t('jobs.createJob')}
@@ -777,16 +784,12 @@ export function JobsPage() {
             type="primary"
             icon={<SearchOutlined />}
             onClick={handleSearch}
-            disabled={noExecutorPermission}
+            disabled={!canQueryJobs}
             data-testid="jobs-search-btn"
           >
             {t('common.search')}
           </Button>
-          <Button
-            onClick={handleReset}
-            disabled={noExecutorPermission}
-            data-testid="jobs-reset-btn"
-          >
+          <Button onClick={handleReset} disabled={!canQueryJobs} data-testid="jobs-reset-btn">
             {t('common.reset')}
           </Button>
         </Space>
@@ -797,14 +800,14 @@ export function JobsPage() {
         <Table<XxlJobInfo>
           rowKey="id"
           columns={columns}
-          dataSource={noExecutorPermission ? [] : (jobsPage?.data ?? [])}
-          loading={isLoading}
+          dataSource={canQueryJobs ? (jobsPage?.data ?? []) : []}
+          loading={isLoading || (!isAdmin && bootLoading)}
           scroll={{ x: 1076 }}
           data-testid="jobs-table"
           pagination={{
             current: page,
             pageSize,
-            total: noExecutorPermission ? 0 : (jobsPage?.total ?? 0),
+            total: canQueryJobs ? (jobsPage?.total ?? 0) : 0,
             showSizeChanger: true,
             showTotal: (total) => t('common.totalItems', { total }),
             onChange: (p, ps) => {
