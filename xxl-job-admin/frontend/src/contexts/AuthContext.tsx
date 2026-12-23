@@ -59,6 +59,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await logoutApi();
+    } catch {
+      // Continue local logout even if server-side logout request fails
     } finally {
       queryClient.clear();
       queryClient.setQueryData<MeInfo>(['me'], {

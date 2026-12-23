@@ -424,3 +424,10 @@ export async function run() {
     });
   });
 }
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
