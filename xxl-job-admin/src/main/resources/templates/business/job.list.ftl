@@ -1300,6 +1300,10 @@ exit 0
 
 			// 》init glueType
 			$("#addModal .form select[name=glueType]").change();
+			// 切换运行模式会填入默认模板，复制任务时保留原脚本
+			if (row.glueType !== 'BEAN' && row.glueSource != null) {
+				$("#addModal .form textarea[name='glueSource']").val(row.glueSource);
+			}
 
 			// 》init-cronGen
 			$("#addModal .form input[name='schedule_conf_CRON']").show().siblings().remove();
