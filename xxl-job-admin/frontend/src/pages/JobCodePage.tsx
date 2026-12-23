@@ -1,4 +1,5 @@
 import {
+  CopyOutlined,
   DiffOutlined,
   HistoryOutlined,
   RollbackOutlined,
@@ -32,6 +33,7 @@ import { fetchJobCode, saveJobCode } from '../api/client';
 import { MonacoCodeEditor } from '../components/MonacoCodeEditor';
 import { MonacoDiffViewer } from '../components/MonacoDiffViewer';
 import type { XxlJobLogGlue } from '../types/api';
+import { copyText } from '../utils/clipboard';
 import { getGlueTemplate, getMonacoLanguageForGlue } from '../utils/enums';
 
 export function JobCodePage() {
@@ -223,6 +225,20 @@ export function JobCodePage() {
         </div>
 
         <Space>
+          <Button
+            icon={<CopyOutlined />}
+            onClick={async () => {
+              const ok = await copyText(code);
+              if (ok) {
+                message.success(t('common.copied'));
+              } else {
+                message.error(t('common.operationFailed'));
+              }
+            }}
+            data-testid="jobcode-copy-btn"
+          >
+            {t('jobCode.copyCode')}
+          </Button>
           {hasUnsaved && (
             <Button icon={<UndoOutlined />} onClick={handleRevert} data-testid="jobcode-revert-btn">
               {t('jobCode.revert')}
@@ -327,7 +343,13 @@ export function JobCodePage() {
         cancelText={t('common.cancel')}
       >
         <div data-testid="jobcode-save-modal">
-          <Form form={saveForm} layout="vertical" className="mt-4">
+          <Form
+            form={saveForm}
+            layout="vertical"
+            className="mt-4"
+            onFinish={() => void handleSaveSubmit()}
+          >
+            <button type="submit" hidden />
             <Form.Item
               name="glueRemark"
               label={t('jobCode.remarkLabel')}

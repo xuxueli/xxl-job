@@ -516,7 +516,11 @@ export function JobsPage() {
             {t(`enums.scheduleType.${record.scheduleType}`, { defaultValue: record.scheduleType })}
           </Tag>
           {record.scheduleConf && (
-            <Typography.Text code className="xxl-mono text-xs">
+            <Typography.Text
+              code
+              copyable={{ text: record.scheduleConf }}
+              className="xxl-mono text-xs"
+            >
               {record.scheduleConf}
             </Typography.Text>
           )}
@@ -537,6 +541,7 @@ export function JobsPage() {
           {record.executorHandler && (
             <Typography.Text
               type="secondary"
+              copyable={{ text: record.executorHandler }}
               className="xxl-mono text-xs"
               ellipsis={{ tooltip: record.executorHandler }}
             >
@@ -829,7 +834,13 @@ export function JobsPage() {
         }
       >
         <div data-testid="job-form-modal">
-          <Form<JobFormValues> form={jobForm} layout="vertical" className="mt-3">
+          <Form<JobFormValues>
+            form={jobForm}
+            layout="vertical"
+            className="mt-3"
+            onFinish={() => void handleSaveJob()}
+          >
+            <button type="submit" hidden />
             <Typography.Text strong type="secondary" className="block mb-2 text-xs uppercase">
               {t('jobs.sectionBasic')}
             </Typography.Text>
@@ -1149,6 +1160,12 @@ export function JobsPage() {
               maxLength={2048}
               value={triggerParam}
               onChange={(e) => setTriggerParam(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleTriggerSubmit();
+                }
+              }}
               placeholder={t('jobs.triggerParamPlaceholder')}
               data-testid="job-trigger-param-input"
             />
@@ -1161,6 +1178,12 @@ export function JobsPage() {
               rows={2}
               value={triggerAddress}
               onChange={(e) => setTriggerAddress(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleTriggerSubmit();
+                }
+              }}
               placeholder={t('jobs.triggerAddressPlaceholder')}
               data-testid="job-trigger-address-input"
             />
@@ -1196,7 +1219,9 @@ export function JobsPage() {
                   <Typography.Text type="secondary" className="text-xs">
                     #{idx + 1}
                   </Typography.Text>
-                  <Typography.Text className="xxl-mono font-medium">{tm}</Typography.Text>
+                  <Typography.Text copyable={{ text: tm }} className="xxl-mono font-medium">
+                    {tm}
+                  </Typography.Text>
                 </div>
               ))}
             </div>
@@ -1232,7 +1257,9 @@ export function JobsPage() {
                   style={{ background: token.colorFillQuaternary }}
                 >
                   <Tag color="success">{t('jobs.nodeOnline')}</Tag>
-                  <Typography.Text className="xxl-mono">{addr}</Typography.Text>
+                  <Typography.Text copyable={{ text: addr }} className="xxl-mono">
+                    {addr}
+                  </Typography.Text>
                 </div>
               ))}
             </div>

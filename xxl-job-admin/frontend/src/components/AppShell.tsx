@@ -402,6 +402,7 @@ export function AppShell() {
           {[
             { label: t('shortcuts.commandPalette'), keys: ['⌘ / Ctrl', 'K'] },
             { label: t('shortcuts.saveCode'), keys: ['⌘ / Ctrl', 'S'] },
+            { label: t('shortcuts.modalSubmit'), keys: ['Enter'] },
             { label: t('shortcuts.closeModal'), keys: ['Esc'] },
           ].map((row) => (
             <div key={row.label} className="flex items-center justify-between">
@@ -429,7 +430,13 @@ export function AppShell() {
         cancelText={t('common.cancel')}
       >
         <div data-testid="change-password-modal">
-          <Form form={pwdForm} layout="vertical" className="mt-4">
+          <Form
+            form={pwdForm}
+            layout="vertical"
+            className="mt-4"
+            onFinish={() => void handlePasswordSubmit()}
+          >
+            <button type="submit" hidden />
             <Form.Item
               name="oldPassword"
               label={t('auth.oldPassword')}

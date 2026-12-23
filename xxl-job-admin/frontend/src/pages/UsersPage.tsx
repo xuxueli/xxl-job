@@ -185,7 +185,9 @@ export function UsersPage() {
       width: 180,
       render: (username: string) => (
         <Space size={6}>
-          <Typography.Text strong>{username}</Typography.Text>
+          <Typography.Text strong copyable={{ text: username }}>
+            {username}
+          </Typography.Text>
           {username === me?.username && (
             <Tag color="blue" style={{ fontSize: 11 }}>
               {t('users.youBadge')}
@@ -388,7 +390,13 @@ export function UsersPage() {
         title={editing ? t('users.editUser') : t('users.createUser')}
       >
         <div data-testid="user-form-modal">
-          <Form<UserFormValues> form={form} layout="vertical" className="mt-4">
+          <Form<UserFormValues>
+            form={form}
+            layout="vertical"
+            className="mt-4"
+            onFinish={() => void handleSubmit()}
+          >
+            <button type="submit" hidden />
             <Form.Item
               name="username"
               label={t('users.colUsername')}

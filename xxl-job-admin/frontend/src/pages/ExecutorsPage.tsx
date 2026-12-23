@@ -196,9 +196,9 @@ export function ExecutorsPage() {
     {
       title: t('executors.colAppname'),
       dataIndex: 'appname',
-      width: 240,
+      width: 260,
       render: (val: string) => (
-        <Typography.Text code className="xxl-mono whitespace-nowrap">
+        <Typography.Text code copyable={{ text: val }} className="xxl-mono whitespace-nowrap">
           {val}
         </Typography.Text>
       ),
@@ -239,7 +239,9 @@ export function ExecutorsPage() {
                     <Tag color="success" style={{ marginInlineEnd: 0 }}>
                       {t('jobs.nodeOnline')}
                     </Tag>
-                    <span>{addr}</span>
+                    <Typography.Text copyable={{ text: addr }} className="xxl-mono text-xs">
+                      {addr}
+                    </Typography.Text>
                   </div>
                 ))}
               </div>
@@ -424,7 +426,13 @@ export function ExecutorsPage() {
         title={editing ? t('executors.editExecutor') : t('executors.createExecutor')}
       >
         <div data-testid="executor-form-modal">
-          <Form<ExecutorFormValues> form={form} layout="vertical" className="mt-4">
+          <Form<ExecutorFormValues>
+            form={form}
+            layout="vertical"
+            className="mt-4"
+            onFinish={() => void handleSubmit()}
+          >
+            <button type="submit" hidden />
             <Form.Item
               name="appname"
               label={t('executors.colAppname')}

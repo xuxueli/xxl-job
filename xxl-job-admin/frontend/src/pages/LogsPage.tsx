@@ -1,6 +1,7 @@
 import {
   ClearOutlined,
   CodeOutlined,
+  CopyOutlined,
   InfoCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -33,6 +34,7 @@ import { clearLogs, fetchBootstrap, fetchJobsByGroup, fetchLogsPage, killLog } f
 import { LogTerminalDrawer } from '../components/LogTerminalDrawer';
 import { useAuth } from '../contexts/AuthContext';
 import type { XxlJobGroup, XxlJobInfo, XxlJobLogDTO } from '../types/api';
+import { copyText } from '../utils/clipboard';
 import { parseSafeFormattedLines } from '../utils/safeText';
 
 const { RangePicker } = DatePicker;
@@ -556,7 +558,32 @@ export function LogsPage() {
       <Modal
         open={detailModal !== null}
         onCancel={() => setDetailModal(null)}
-        footer={null}
+        footer={
+          detailModal ? (
+            <Space>
+              <Button
+                icon={<CopyOutlined />}
+                onClick={async () => {
+                  const text = detailLines
+                    .map((line) => line.segments.map((seg) => seg.text).join(''))
+                    .join('\n');
+                  const ok = await copyText(text);
+                  if (ok) {
+                    message.success(t('common.copied'));
+                  } else {
+                    message.error(t('common.operationFailed'));
+                  }
+                }}
+                data-testid="log-detail-copy-btn"
+              >
+                {t('logs.copyDetail')}
+              </Button>
+              <Button type="primary" onClick={() => setDetailModal(null)}>
+                {t('common.close')}
+              </Button>
+            </Space>
+          ) : null
+        }
         width={640}
         title={
           detailModal
@@ -576,13 +603,40 @@ export function LogsPage() {
                 <span className="xxl-mono">#{detailModal.log.jobId}</span>
               </Descriptions.Item>
               <Descriptions.Item label={t('logs.executorAddress')}>
-                <span className="xxl-mono">{detailModal.log.executorAddress || '-'}</span>
+                {detailModal.log.executorAddress ? (
+                  <Typography.Text
+                    copyable={{ text: detailModal.log.executorAddress }}
+                    className="xxl-mono"
+                  >
+                    {detailModal.log.executorAddress}
+                  </Typography.Text>
+                ) : (
+                  <span className="xxl-mono">-</span>
+                )}
               </Descriptions.Item>
               <Descriptions.Item label={t('logs.handler')}>
-                <span className="xxl-mono">{detailModal.log.executorHandler || '-'}</span>
+                {detailModal.log.executorHandler ? (
+                  <Typography.Text
+                    copyable={{ text: detailModal.log.executorHandler }}
+                    className="xxl-mono"
+                  >
+                    {detailModal.log.executorHandler}
+                  </Typography.Text>
+                ) : (
+                  <span className="xxl-mono">-</span>
+                )}
               </Descriptions.Item>
               <Descriptions.Item label={t('logs.params')}>
-                <span className="xxl-mono">{detailModal.log.executorParam || '-'}</span>
+                {detailModal.log.executorParam ? (
+                  <Typography.Text
+                    copyable={{ text: detailModal.log.executorParam }}
+                    className="xxl-mono"
+                  >
+                    {detailModal.log.executorParam}
+                  </Typography.Text>
+                ) : (
+                  <span className="xxl-mono">-</span>
+                )}
               </Descriptions.Item>
             </Descriptions>
 

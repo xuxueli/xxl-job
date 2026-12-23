@@ -33,6 +33,7 @@ const en = {
     title: 'Keyboard Shortcuts',
     commandPalette: 'Open Command Palette',
     saveCode: 'Save GLUE Code (in IDE)',
+    modalSubmit: 'Submit Active Modal Form',
     closeModal: 'Close Active Dialog',
   },
   commandPalette: {
@@ -190,6 +191,7 @@ const en = {
     title: 'GLUE Code IDE',
     backToJobs: 'Jobs',
     saveCode: 'Save Code',
+    copyCode: 'Copy Code',
     revert: 'Revert',
     saveModalTitle: 'Save Code Version',
     remarkLabel: 'Version Remark',
@@ -235,6 +237,7 @@ const en = {
     groupPrefix: 'Group #{{id}}',
     triggerDetail: 'Trigger Details',
     handleDetail: 'Execution Details',
+    copyDetail: 'Copy Details',
     liveConsole: 'Live Console',
     killJob: 'Kill',
     killConfirm: 'Terminate running execution #{{id}}?',

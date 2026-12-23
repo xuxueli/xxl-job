@@ -33,6 +33,7 @@ const zhTC = {
     title: '鍵盤快捷鍵',
     commandPalette: '開啟命令面板',
     saveCode: '儲存 GLUE 程式碼（於 IDE 中）',
+    modalSubmit: '送出目前對話框表單',
     closeModal: '關閉目前對話框',
   },
   commandPalette: {
@@ -189,6 +190,7 @@ const zhTC = {
     title: 'GLUE 程式碼編輯器',
     backToJobs: '任務管理',
     saveCode: '儲存程式碼',
+    copyCode: '複製程式碼',
     revert: '還原',
     saveModalTitle: '儲存程式碼版本',
     remarkLabel: '版本備註',
@@ -234,6 +236,7 @@ const zhTC = {
     groupPrefix: '執行器 #{{id}}',
     triggerDetail: '排程備註',
     handleDetail: '執行備註',
+    copyDetail: '複製詳情',
     liveConsole: '執行日誌',
     killJob: '終止任務',
     killConfirm: '確定要終止正在運行的任務日誌 #{{id}} 嗎？',

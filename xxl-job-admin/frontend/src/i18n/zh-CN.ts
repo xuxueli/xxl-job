@@ -33,6 +33,7 @@ const zhCN = {
     title: '键盘快捷键',
     commandPalette: '打开命令面板',
     saveCode: '保存 GLUE 代码（在 IDE 中）',
+    modalSubmit: '提交当前弹窗表单',
     closeModal: '关闭当前弹窗',
   },
   commandPalette: {
@@ -189,6 +190,7 @@ const zhCN = {
     title: 'GLUE 代码编辑器',
     backToJobs: '任务管理',
     saveCode: '保存代码',
+    copyCode: '复制代码',
     revert: '还原',
     saveModalTitle: '保存代码版本',
     remarkLabel: '版本备注',
@@ -234,6 +236,7 @@ const zhCN = {
     groupPrefix: '执行器 #{{id}}',
     triggerDetail: '调度备注',
     handleDetail: '执行备注',
+    copyDetail: '复制详情',
     liveConsole: '执行日志',
     killJob: '终止任务',
     killConfirm: '确定要终止正在运行的任务日志 #{{id}} 吗？',

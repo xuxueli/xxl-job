@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchLogDetail, fetchLogDetailCat, killLog } from '../api/client';
 import type { XxlJobLogDTO } from '../types/api';
+import { copyText } from '../utils/clipboard';
 import { type ParsedLine, parseSafeFormattedLines } from '../utils/safeText';
 
 interface LogTerminalDrawerProps {
@@ -166,10 +167,10 @@ export function LogTerminalDrawer({ log, open, onClose, onKilled }: LogTerminalD
   };
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(rawPlainBuffer);
+    const ok = await copyText(rawPlainBuffer);
+    if (ok) {
       message.success(t('common.copied'));
-    } catch {
+    } else {
       message.error(t('common.operationFailed'));
     }
   };
@@ -286,10 +287,22 @@ export function LogTerminalDrawer({ log, open, onClose, onKilled }: LogTerminalD
               <span className="xxl-mono">#{liveLog.jobId}</span>
             </Descriptions.Item>
             <Descriptions.Item label={t('logs.executorAddress')}>
-              <span className="xxl-mono">{liveLog.executorAddress || '-'}</span>
+              {liveLog.executorAddress ? (
+                <Typography.Text copyable={{ text: liveLog.executorAddress }} className="xxl-mono">
+                  {liveLog.executorAddress}
+                </Typography.Text>
+              ) : (
+                <span className="xxl-mono">-</span>
+              )}
             </Descriptions.Item>
             <Descriptions.Item label={t('logs.handler')}>
-              <span className="xxl-mono">{liveLog.executorHandler || '-'}</span>
+              {liveLog.executorHandler ? (
+                <Typography.Text copyable={{ text: liveLog.executorHandler }} className="xxl-mono">
+                  {liveLog.executorHandler}
+                </Typography.Text>
+              ) : (
+                <span className="xxl-mono">-</span>
+              )}
             </Descriptions.Item>
             <Descriptions.Item label={t('logs.colTriggerTime')}>
               {liveLog.triggerTime || '-'}
