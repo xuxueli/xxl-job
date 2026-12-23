@@ -220,7 +220,13 @@ export async function run() {
         await browser.waitTestId('job-form-modal');
         await browser.fillTestId('job-form-name', shellJobName);
         await browser.fillTestId('job-form-author', 'e2e');
-        await browser.selectAntOption('job-form-schedule-type', '固定速度');
+        const isEnglish = browser.evalJs(
+          `document.querySelector('[data-testid="nav-dashboard"]')?.innerText?.trim() === 'Dashboard'`,
+        );
+        await browser.selectAntOption(
+          'job-form-schedule-type',
+          isEnglish ? 'Fixed Rate' : '固定速度',
+        );
         await browser.fillTestId('job-form-schedule-conf', 'abc');
         await browser.clickModalOk('job-form-modal');
         await browser.waitForFn(
@@ -380,9 +386,11 @@ export async function run() {
       await browser.waitTestId('executors-page');
       await browser.clickTestId('executor-edit-btn-1');
       await browser.waitTestId('executor-form-modal');
-      const appnameDisabled = browser.evalJs(
-        `Boolean(document.querySelector('[data-testid="executor-form-appname"]')?.disabled)`,
-      );
+      const appnameDisabled = browser.evalJs(`(() => {
+        const el = document.querySelector('[data-testid="executor-form-appname"]');
+        const input = el?.tagName === 'INPUT' ? el : el?.querySelector('input');
+        return Boolean(input && input.disabled);
+      })()`);
       assert(appnameDisabled, 'Expected appname disabled when editing executor');
       await browser.closeModal('executor-form-modal');
     });

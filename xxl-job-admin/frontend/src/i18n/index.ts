@@ -46,6 +46,9 @@ export function syncDayjsLocale(lang: SupportedLang): void {
 
 const initialLang = getInitialLang();
 syncDayjsLocale(initialLang);
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = initialLang === 'zh-TC' ? 'zh-Hant' : initialLang;
+}
 
 i18n.use(initReactI18next).init({
   resources: {
