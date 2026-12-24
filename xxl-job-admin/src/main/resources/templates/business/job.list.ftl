@@ -557,6 +557,19 @@ exit 0
 <script>
 	$(function() {
 
+		// escape user-controlled values before bootstrap-table renders formatter output as HTML
+		function escapeHtml(value) {
+			if (value == null) {
+				return '';
+			}
+			return String(value)
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
+				.replace(/'/g, '&#x27;');
+		}
+
 		// ---------------------- filter ----------------------
 
 		// select2：init
@@ -631,9 +644,9 @@ exit 0
 					align: 'left',
 					formatter: function(value, row, index) {
 						if (value.length > 20) {
-							return '<span title="' + value + '">' + value.substr(0, 20) + '...</span>';
+							return '<span title="' + escapeHtml(value) + '">' + escapeHtml(value.substr(0, 20)) + '...</span>';
 						} else {
-							return value;
+							return escapeHtml(value);
 						}
 					}
 				},{
@@ -643,9 +656,9 @@ exit 0
 					widthUnit: '%',
 					formatter: function(value, row, index) {
 						if (row.scheduleConf) {
-							return row.scheduleType + '：'+ row.scheduleConf;
+							return escapeHtml(row.scheduleType) + '：'+ escapeHtml(row.scheduleConf);
 						} else {
-							return row.scheduleType;
+							return escapeHtml(row.scheduleType);
 						}
 					}
 				},{
@@ -664,9 +677,9 @@ exit 0
 
 						// append handler
 						if (row.executorHandler) {
-							return glueTypeTitle +"：" + row.executorHandler;
+							return escapeHtml(glueTypeTitle) +"：" + escapeHtml(row.executorHandler);
 						} else {
-							return glueTypeTitle;
+							return escapeHtml(glueTypeTitle);
 						}
 					}
 				},{
@@ -687,7 +700,10 @@ exit 0
 					title: I18n.jobinfo_field_author,
 					field: 'author',
 					width: '10',
-					widthUnit: '%'
+					widthUnit: '%',
+					formatter: function(value, row, index) {
+						return escapeHtml(value);
+					}
 				}
 			]
 		});
