@@ -120,22 +120,7 @@ public class JobRegistryHelper {
 				}
 
 				// 2.2、refresh localcache
-				List<XxlJobGroup> jobGroupList = XxlJobAdminBootstrap.getInstance().getXxlJobGroupMapper().findAll();
-				Map<String, XxlJobGroup> appname2GroupCacheNew = new ConcurrentHashMap<>();
-				Map<Integer, XxlJobGroup> id2GroupCacheNew = new ConcurrentHashMap<>();
-				if (CollectionTool.isNotEmpty(jobGroupList)) {
-					for (XxlJobGroup group: jobGroupList) {
-						group.setUpdateTime(null);
-						appname2GroupCacheNew.put(group.getAppname(), group);
-						id2GroupCacheNew.put(group.getId(), group);
-					}
-				}
-				if (!GsonTool.toJson(appname2GroupCacheNew).equals(GsonTool.toJson(appname2GroupCache))) {
-					appname2GroupCache = appname2GroupCacheNew;
-					id2GroupCache = id2GroupCacheNew;
-					logger.info(">>>>>>>>>>> xxl-job, JobRegistryHelper, detect changes and refresh JobGroupCache success, appname2GroupCache:{}, id2GroupCache:{}", appname2GroupCache, id2GroupCache);
-				}
-				logger.debug(">>>>>>>>>>> xxl-job, JobRegistryHelper, refresh JobGroupCache success, appname2GroupCache:{}, id2GroupCache:{}", appname2GroupCache, id2GroupCache);
+				refreshGroupCache();
 
 			}
 		}, Const.BEAT_TIMEOUT * 1000L, true);
@@ -227,17 +212,69 @@ public class JobRegistryHelper {
 	// ---------------------- cache ----------------------
 
 	/**
+	 * refresh job group cache from database
+	 *
+	 * Called periodically by the registry monitor thread, and synchronously
+	 * after a job group is inserted/updated/deleted, so that a newly created
+	 * group is visible to OpenAPI access-token validation immediately instead
+	 * of only after the next monitor cycle (up to Const.BEAT_TIMEOUT seconds).
+	 */
+	public void refreshGroupCache(){
+		List<XxlJobGroup> jobGroupList = XxlJobAdminBootstrap.getInstance().getXxlJobGroupMapper().findAll();
+		Map<String, XxlJobGroup> appname2GroupCacheNew = new ConcurrentHashMap<>();
+		Map<Integer, XxlJobGroup> id2GroupCacheNew = new ConcurrentHashMap<>();
+		if (CollectionTool.isNotEmpty(jobGroupList)) {
+			for (XxlJobGroup group: jobGroupList) {
+				group.setUpdateTime(null);
+				appname2GroupCacheNew.put(group.getAppname(), group);
+				id2GroupCacheNew.put(group.getId(), group);
+			}
+		}
+		if (!GsonTool.toJson(appname2GroupCacheNew).equals(GsonTool.toJson(appname2GroupCache))) {
+			appname2GroupCache = appname2GroupCacheNew;
+			id2GroupCache = id2GroupCacheNew;
+			logger.info(">>>>>>>>>>> xxl-job, JobRegistryHelper, detect changes and refresh JobGroupCache success, appname2GroupCache:{}, id2GroupCache:{}", appname2GroupCache, id2GroupCache);
+		}
+		logger.debug(">>>>>>>>>>> xxl-job, JobRegistryHelper, refresh JobGroupCache success, appname2GroupCache:{}, id2GroupCache:{}", appname2GroupCache, id2GroupCache);
+	}
+
+	/**
 	 * load JobGroup by id
 	 */
 	public XxlJobGroup load(int jobGroup){
-		return id2GroupCache.get(jobGroup);
+		XxlJobGroup group = id2GroupCache.get(jobGroup);
+		if (group == null) {
+			// cache miss: fall back to database once (e.g. group created on
+			// another admin instance, not yet seen by the monitor thread)
+			group = XxlJobAdminBootstrap.getInstance().getXxlJobGroupMapper().load(jobGroup);
+			if (group != null) {
+				group.setUpdateTime(null);
+				id2GroupCache.put(group.getId(), group);
+				appname2GroupCache.put(group.getAppname(), group);
+			}
+		}
+		return group;
 	}
 
 	/**
 	 * load JobGroup by appname
 	 */
 	public XxlJobGroup loadByAppName(String appname){
-		return appname2GroupCache.get(appname);
+		if (StringTool.isBlank(appname)) {
+			return null;
+		}
+		XxlJobGroup group = appname2GroupCache.get(appname);
+		if (group == null) {
+			// cache miss: fall back to database once (e.g. group created on
+			// another admin instance, not yet seen by the monitor thread)
+			group = XxlJobAdminBootstrap.getInstance().getXxlJobGroupMapper().loadByAppname(appname);
+			if (group != null) {
+				group.setUpdateTime(null);
+				appname2GroupCache.put(group.getAppname(), group);
+				id2GroupCache.put(group.getId(), group);
+			}
+		}
+		return group;
 	}
 
 
