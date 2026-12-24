@@ -7,6 +7,7 @@ import com.xxl.job.admin.framework.util.I18nUtil;
 import com.xxl.job.admin.business.mapper.XxlJobGroupMapper;
 import com.xxl.job.admin.business.mapper.XxlJobInfoMapper;
 import com.xxl.job.admin.business.mapper.XxlJobRegistryMapper;
+import com.xxl.job.admin.business.scheduler.config.XxlJobAdminBootstrap;
 import com.xxl.job.admin.framework.util.XssUtil;
 import com.xxl.job.core.constant.Const;
 import com.xxl.job.core.constant.RegistTypeEnum;
@@ -120,6 +121,11 @@ public class JobGroupController {
 		xxlJobGroup.setUpdateTime(new Date());
 
 		int ret = xxlJobGroupMapper.save(xxlJobGroup);
+		if (ret > 0) {
+			// refresh group cache synchronously, so OpenAPI calls right after
+			// insert do not fail with "accessToken or appname invalid"
+			XxlJobAdminBootstrap.getInstance().getJobRegistryHelper().refreshGroupCache();
+		}
 		return (ret>0)?Response.ofSuccess():Response.ofFail();
 	}
 
@@ -177,6 +183,10 @@ public class JobGroupController {
 		xxlJobGroup.setUpdateTime(new Date());
 
 		int ret = xxlJobGroupMapper.update(xxlJobGroup);
+		if (ret > 0) {
+			// refresh group cache synchronously (e.g. accessToken change)
+			XxlJobAdminBootstrap.getInstance().getJobRegistryHelper().refreshGroupCache();
+		}
 		return (ret>0)?Response.ofSuccess():Response.ofFail();
 	}
 
@@ -231,8 +241,13 @@ public class JobGroupController {
 
         // remove group
 		int ret = xxlJobGroupMapper.remove(id);
-        // remove registry-data
-        xxlJobRegistryMapper.removeByRegistryGroupAndKey(RegistTypeEnum.EXECUTOR.name(), xxlJobGroup.getAppname());
+		// remove registry-data
+		xxlJobRegistryMapper.removeByRegistryGroupAndKey(RegistTypeEnum.EXECUTOR.name(), xxlJobGroup.getAppname());
+		if (ret > 0) {
+			// refresh group cache synchronously, so the deleted group is no
+			// longer accepted by OpenAPI access-token validation
+			XxlJobAdminBootstrap.getInstance().getJobRegistryHelper().refreshGroupCache();
+		}
 		return (ret>0)?Response.ofSuccess():Response.ofFail();
 	}
 
