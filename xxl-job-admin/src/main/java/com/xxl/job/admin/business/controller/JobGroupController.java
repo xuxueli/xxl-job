@@ -20,10 +20,12 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * job group controller
@@ -33,6 +35,14 @@ import java.util.*;
 @Controller
 @RequestMapping("/jobgroup")
 public class JobGroupController {
+
+	// same format the admin UI already enforces for accessToken (group.list.ftl: accessTokenValid, length 4~50)
+	private static final Pattern ACCESS_TOKEN_PATTERN = Pattern.compile("^[a-z][a-z0-9_]{3,49}$");
+
+	private boolean isAccessTokenInvalid(XxlJobGroup xxlJobGroup) {
+		String accessToken = xxlJobGroup.getAccessToken();
+		return StringTool.isNotBlank(accessToken) && !ACCESS_TOKEN_PATTERN.matcher(accessToken).matches();
+	}
 
 	@Resource
 	public XxlJobInfoMapper xxlJobInfoMapper;
@@ -67,7 +77,7 @@ public class JobGroupController {
 		return Response.ofSuccess(pageModel);
 	}
 
-	@RequestMapping("/insert")
+	@RequestMapping(value = "/insert", method = RequestMethod.POST)
 	@ResponseBody
 	@XxlSso(role = Consts.ADMIN_ROLE)
 	public Response<String> insert(XxlJobGroup xxlJobGroup){
@@ -90,6 +100,11 @@ public class JobGroupController {
 		if (XssUtil.hasXss(xxlJobGroup.getName())) {
 			return Response.ofFail(I18nUtil.getString("jobgroup_field_title") + I18nUtil.getString("system_invalid"));
 		}
+		// valid accessToken
+		if (isAccessTokenInvalid(xxlJobGroup)) {
+			return Response.ofFail("AccessToken" + I18nUtil.getString("system_invalid"));
+		}
+
 		if (xxlJobGroup.getAddressType() != 0) {
 
 			// valid addressList
@@ -123,7 +138,7 @@ public class JobGroupController {
 		return (ret>0)?Response.ofSuccess():Response.ofFail();
 	}
 
-	@RequestMapping("/update")
+	@RequestMapping(value = "/update", method = RequestMethod.POST)
 	@ResponseBody
 	@XxlSso(role = Consts.ADMIN_ROLE)
 	public Response<String> update(XxlJobGroup xxlJobGroup){
@@ -140,6 +155,11 @@ public class JobGroupController {
 		}
 		if (XssUtil.hasXss(xxlJobGroup.getName())) {
 			return Response.ofFail(I18nUtil.getString("jobgroup_field_title") + I18nUtil.getString("system_invalid"));
+		}
+
+		// valid accessToken
+		if (isAccessTokenInvalid(xxlJobGroup)) {
+			return Response.ofFail("AccessToken" + I18nUtil.getString("system_invalid"));
 		}
 
 		if (xxlJobGroup.getAddressType() == 0) {
@@ -200,7 +220,7 @@ public class JobGroupController {
 		return appAddressMap.get(appnameParam);
 	}
 
-	@RequestMapping("/delete")
+	@RequestMapping(value = "/delete", method = RequestMethod.POST)
 	@ResponseBody
 	@XxlSso(role = Consts.ADMIN_ROLE)
 	public Response<String> delete(@RequestParam("ids[]") List<Integer> ids){

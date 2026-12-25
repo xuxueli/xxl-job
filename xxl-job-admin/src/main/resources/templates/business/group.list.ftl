@@ -234,7 +234,11 @@
 					field: 'accessToken',
 					width: '20',
 					widthUnit: '%',
-					align: 'left'
+					align: 'left',
+					formatter: function(value, row, index) {
+						// escape legacy values stored before server-side format validation
+						return value ? String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;') : value;
+					}
 				},{
 					title: I18n.jobgroup_field_addressType,
 					field: 'addressType',
