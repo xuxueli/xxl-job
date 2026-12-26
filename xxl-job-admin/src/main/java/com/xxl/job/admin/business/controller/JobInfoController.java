@@ -1,6 +1,8 @@
 package com.xxl.job.admin.business.controller;
 
+import com.xxl.job.admin.business.constant.TriggerStatus;
 import com.xxl.job.admin.business.mapper.XxlJobGroupMapper;
+import com.xxl.job.admin.business.mapper.XxlJobInfoMapper;
 import com.xxl.job.admin.business.model.XxlJobGroup;
 import com.xxl.job.admin.business.model.XxlJobInfo;
 import com.xxl.job.admin.business.scheduler.exception.XxlJobException;
@@ -44,6 +46,8 @@ public class JobInfoController {
 
 	@Resource
 	private XxlJobGroupMapper xxlJobGroupMapper;
+	@Resource
+	private XxlJobInfoMapper xxlJobInfoMapper;
 	@Resource
 	private XxlJobService xxlJobService;
 	
@@ -170,7 +174,9 @@ public class JobInfoController {
 
 	@RequestMapping("/nextTriggerTime")
 	@ResponseBody
-	public Response<List<String>> nextTriggerTime(@RequestParam("scheduleType") String scheduleType,
+	public Response<List<String>> nextTriggerTime(HttpServletRequest request,
+												 @RequestParam(value = "jobId", required = false, defaultValue = "0") int jobId,
+												 @RequestParam("scheduleType") String scheduleType,
 												 @RequestParam("scheduleConf") String scheduleConf) {
 
 		// valid
@@ -187,7 +193,20 @@ public class JobInfoController {
 		List<String> result = new ArrayList<>();
 		try {
 			Date lastTime = new Date();
-			for (int i = 0; i < 5; i++) {
+
+			// running job: start from persisted trigger_next_time, keep preview consistent with scheduler (e.g. FIX_RATE)
+			XxlJobInfo existsJobInfo = jobId > 0 ? xxlJobInfoMapper.loadById(jobId) : null;
+			if (existsJobInfo != null
+					&& JobGroupPermissionUtil.hasJobGroupPermission(XxlSsoHelper.loginCheckWithAttr(request).getData(), existsJobInfo.getJobGroup())
+					&& existsJobInfo.getTriggerStatus() == TriggerStatus.RUNNING.getValue()
+					&& existsJobInfo.getTriggerNextTime() > lastTime.getTime()
+					&& scheduleType.equals(existsJobInfo.getScheduleType())
+					&& scheduleConf.equals(existsJobInfo.getScheduleConf())) {
+				lastTime = new Date(existsJobInfo.getTriggerNextTime());
+				result.add(DateTool.formatDateTime(lastTime));
+			}
+
+			for (int i = result.size(); i < 5; i++) {
 
 				// generate next trigger time
 				ScheduleTypeEnum scheduleTypeEnum = ScheduleTypeEnum.match(paramXxlJobInfo.getScheduleType(), ScheduleTypeEnum.NONE);

@@ -1013,6 +1013,7 @@ exit 0
 				type : 'POST',
 				url : base_url + "/jobinfo/nextTriggerTime",
 				data : {
+					"jobId" : row.id,
 					"scheduleType" : row.scheduleType,
 					"scheduleConf" : row.scheduleConf
 				},
