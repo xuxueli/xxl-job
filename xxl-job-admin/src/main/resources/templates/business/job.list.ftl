@@ -643,7 +643,7 @@ exit 0
 					widthUnit: '%',
 					formatter: function(value, row, index) {
 						if (row.scheduleConf) {
-							return row.scheduleType + '：'+ row.scheduleConf;
+							return row.scheduleType + ': '+ row.scheduleConf;
 						} else {
 							return row.scheduleType;
 						}
@@ -664,7 +664,7 @@ exit 0
 
 						// append handler
 						if (row.executorHandler) {
-							return glueTypeTitle +"：" + row.executorHandler;
+							return glueTypeTitle + ": " + row.executorHandler;
 						} else {
 							return glueTypeTitle;
 						}
