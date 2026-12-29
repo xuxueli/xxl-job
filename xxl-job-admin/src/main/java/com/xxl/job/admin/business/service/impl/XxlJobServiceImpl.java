@@ -160,6 +160,11 @@ public class XxlJobServiceImpl implements XxlJobService {
 		}
 
 		// add in db
+		// scheduling state is server-owned: ignore client-supplied values so a
+		// crafted insert request cannot create an already-running, expired job
+		jobInfo.setTriggerStatus(TriggerStatus.STOPPED.getValue());
+		jobInfo.setTriggerLastTime(0);
+		jobInfo.setTriggerNextTime(0);
 		jobInfo.setAddTime(new Date());
 		jobInfo.setUpdateTime(new Date());
 		jobInfo.setGlueUpdatetime(new Date());

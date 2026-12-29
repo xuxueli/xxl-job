@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -96,7 +97,7 @@ public class JobInfoController {
 		return xxlJobService.pageList(offset, pagesize, jobGroup, triggerStatus, name, executorHandler, author);
 	}
 	
-	@RequestMapping("/insert")
+	@RequestMapping(value = "/insert", method = RequestMethod.POST)
 	@ResponseBody
 	public Response<String> add(HttpServletRequest request, XxlJobInfo jobInfo) {
 		// valid permission
@@ -106,7 +107,7 @@ public class JobInfoController {
 		return xxlJobService.add(jobInfo, loginInfo);
 	}
 
-	@RequestMapping("/update")
+	@RequestMapping(value = "/update", method = RequestMethod.POST)
 	@ResponseBody
 	public Response<String> update(HttpServletRequest request, XxlJobInfo jobInfo) {
 		// valid permission
@@ -116,7 +117,7 @@ public class JobInfoController {
 		return xxlJobService.update(jobInfo, loginInfo);
 	}
 	
-	@RequestMapping("/delete")
+	@RequestMapping(value = "/delete", method = RequestMethod.POST)
 	@ResponseBody
 	public Response<String> delete(HttpServletRequest request, @RequestParam("ids[]") List<Integer> ids) {
 
@@ -130,7 +131,7 @@ public class JobInfoController {
 		return xxlJobService.remove(ids.get(0), loginInfoResponse.getData());
 	}
 	
-	@RequestMapping("/stop")
+	@RequestMapping(value = "/stop", method = RequestMethod.POST)
 	@ResponseBody
 	public Response<String> pause(HttpServletRequest request, @RequestParam("ids[]") List<Integer> ids) {
 
@@ -144,7 +145,7 @@ public class JobInfoController {
 		return xxlJobService.stop(ids.get(0), loginInfoResponse.getData());
 	}
 	
-	@RequestMapping("/start")
+	@RequestMapping(value = "/start", method = RequestMethod.POST)
 	@ResponseBody
 	public Response<String> start(HttpServletRequest request, @RequestParam("ids[]") List<Integer> ids) {
 
@@ -158,7 +159,7 @@ public class JobInfoController {
 		return xxlJobService.start(ids.get(0), loginInfoResponse.getData());
 	}
 	
-	@RequestMapping("/trigger")
+	@RequestMapping(value = "/trigger", method = RequestMethod.POST)
 	@ResponseBody
 	public Response<String> triggerJob(HttpServletRequest request,
 									  @RequestParam("id") int id,
