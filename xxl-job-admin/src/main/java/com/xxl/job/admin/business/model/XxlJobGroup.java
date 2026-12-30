@@ -70,6 +70,7 @@ public class XxlJobGroup {
 
     public void setAddressList(String addressList) {
         this.addressList = addressList;
+        this.registryList = null;
     }
 
     public String getAccessToken() {

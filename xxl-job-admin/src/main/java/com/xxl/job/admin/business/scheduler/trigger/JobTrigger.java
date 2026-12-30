@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
+import java.util.List;
 
 /**
  * xxl-job trigger
@@ -96,19 +97,35 @@ public class JobTrigger {
                 shardingParam[1] = Integer.parseInt(shardingArr[1]);
             }
         }
+        TriggerRegistry registry = new TriggerRegistry(group);
         if (ExecutorRouteStrategyEnum.SHARDING_BROADCAST==ExecutorRouteStrategyEnum.match(jobInfo.getExecutorRouteStrategy(), null)
-                && group.getRegistryList()!=null && !group.getRegistryList().isEmpty()
+                && registry.size() > 0
                 && shardingParam==null) {
-            for (int i = 0; i < group.getRegistryList().size(); i++) {
-                processTrigger(group, jobInfo, finalFailRetryCount, triggerType, triggerTime, i, group.getRegistryList().size());
+            for (int i = 0; i < registry.size(); i++) {
+                processTrigger(group, registry, jobInfo, finalFailRetryCount, triggerType, triggerTime, i, registry.size());
             }
         } else {
             if (shardingParam == null) {
                 shardingParam = new int[]{0, 1};
             }
-            processTrigger(group, jobInfo, finalFailRetryCount, triggerType, triggerTime, shardingParam[0], shardingParam[1]);
+            processTrigger(group, registry, jobInfo, finalFailRetryCount, triggerType, triggerTime, shardingParam[0], shardingParam[1]);
         }
 
+    }
+
+    // All shards of a trigger share the same addresses and log representation.
+    private static final class TriggerRegistry {
+        private final List<String> addresses;
+        private final String display;
+
+        private TriggerRegistry(XxlJobGroup group) {
+            addresses = group.getRegistryList();
+            display = String.valueOf(addresses);
+        }
+
+        private int size() {
+            return addresses == null ? 0 : addresses.size();
+        }
     }
 
     /*private static boolean isNumeric(String str){
@@ -124,6 +141,7 @@ public class JobTrigger {
      * process trigger with log
      *
      * @param group                     job group, registry list may be empty
+     * @param registry                  executor addresses for this trigger
      * @param jobInfo                   job info
      * @param finalFailRetryCount       the fail-retry count
      * @param triggerType               trigger type
@@ -132,6 +150,7 @@ public class JobTrigger {
      * @param total                     sharding index
      */
     private void processTrigger(XxlJobGroup group,
+                                TriggerRegistry registry,
                                 XxlJobInfo jobInfo,
                                 int finalFailRetryCount,
                                 TriggerTypeEnum triggerType,
@@ -170,13 +189,9 @@ public class JobTrigger {
         // 3、init address
         String address = null;
         Response<String> routeAddressResult = null;
-        if (group.getRegistryList()!=null && !group.getRegistryList().isEmpty()) {
+        if (registry.size() > 0) {
             if (ExecutorRouteStrategyEnum.SHARDING_BROADCAST == executorRouteStrategyEnum) {
-                if (index < group.getRegistryList().size()) {
-                    address = group.getRegistryList().get(index);
-                } else {
-                    address = group.getRegistryList().get(0);
-                }
+                address = registry.addresses.get(index < registry.size() ? index : 0);
             } else {
                 routeAddressResult = executorRouteStrategyEnum.getRouter().route(triggerParam, group);
                 if (routeAddressResult.isSuccess()) {
@@ -202,7 +217,7 @@ public class JobTrigger {
         triggerMsgSb.append("<br>").append(I18nUtil.getString("jobconf_trigger_admin_adress")).append("：").append(IPTool.getIp());
         triggerMsgSb.append("<br>").append(I18nUtil.getString("jobconf_trigger_exe_regtype")).append("：")
                 .append( (group.getAddressType() == 0)?I18nUtil.getString("jobgroup_field_addressType_0"):I18nUtil.getString("jobgroup_field_addressType_1") );
-        triggerMsgSb.append("<br>").append(I18nUtil.getString("jobconf_trigger_exe_regaddress")).append("：").append(group.getRegistryList());
+        triggerMsgSb.append("<br>").append(I18nUtil.getString("jobconf_trigger_exe_regaddress")).append("：").append(registry.display);
         triggerMsgSb.append("<br>").append(I18nUtil.getString("jobinfo_field_executorRouteStrategy")).append("：").append(executorRouteStrategyEnum.getTitle());
         if (shardingParam != null) {
             triggerMsgSb.append("(").append(shardingParam).append(")");
