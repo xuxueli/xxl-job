@@ -1259,7 +1259,7 @@ Under Quartz develop,task logic often was maintained by QuartzJobBean, couple is
 This call module is like RPC,RemoteHttpJobBean provide call proxy functionality,the executor is provided as remote service.
 
 #### 5.4.3 Schedule Center HA（Cluster）
-It is based on Quartz cluster，databse use Mysql；while QUARTZ task schedule is used in Clustered Distributed Concurrent Environment,all nodes will report task info and store into database.it will fetch trigger from database while execute task,if trigger name and execute time is the same only one node will execute the task.
+It is based on Quartz cluster，database uses MySQL；while QUARTZ task schedule is used in Clustered Distributed Concurrent Environment,all nodes will report task info and store into database.it will fetch trigger from database while execute task,if trigger name and execute time is the same only one node will execute the task.
 
 ```
 # for cluster
@@ -1473,7 +1473,7 @@ The scheduling center API service requests reference code：com.xxl.job.adminbiz
 
 ### 6.2 version V1.2.x，New features [2016-01-17]
 - 1、support task group;
-- 2、suport local task, remote task;
+- 2、support local task, remote task;
 - 3、support two types underlying communication ,Servlet or JETTY;
 - 4、support task log;
 - 5、support serially execution，parallel execution;
